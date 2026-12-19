@@ -1,0 +1,88 @@
+name: Build APK Android
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - "app/**"
+      - "gradle/**"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - "gradle.properties"
+      - "debug.keystore.base64"
+      - ".github/workflows/build-apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-debug-apk:
+    name: Bangun APK Absen Bentenna
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Ambil kode proyek
+        uses: actions/checkout@v4
+
+      - name: Siapkan Java 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Siapkan cache Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Terima lisensi Android SDK
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          fi
+
+      - name: Siapkan debug.keystore
+        run: |
+          if [ -s debug.keystore.base64 ]; then
+            base64 -d debug.keystore.base64 > debug.keystore
+            echo "debug.keystore dipulihkan dari debug.keystore.base64"
+          elif [ ! -f debug.keystore ]; then
+            keytool -genkeypair -v \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+            echo "debug.keystore baru dibuat sebagai cadangan"
+          fi
+
+      - name: Bangun file APK
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleDebug --no-daemon --stacktrace
+
+      - name: Siapkan nama file APK
+        run: |
+          mkdir -p apk-output
+          cp app/build/outputs/apk/debug/app-debug.apk apk-output/Absen-Bentenna-SDN029.apk
+          ls -lh apk-output/Absen-Bentenna-SDN029.apk
+
+      - name: Unggah APK ke Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Absen-Bentenna-APK
+          path: apk-output/Absen-Bentenna-SDN029.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Ringkasan hasil
+        run: |
+          {
+            echo "## APK Absen Bentenna Berhasil Dibangun"
+            echo "Gulir ke bagian **Artifacts** di bawah halaman ini lalu klik **Absen-Bentenna-APK** untuk mengunduh."
+            echo "Ekstrak file ZIP hasil unduhan untuk mendapatkan **Absen-Bentenna-SDN029.apk**, lalu pasang di HP Android."
+          } >> "$GITHUB_STEP_SUMMARY"
