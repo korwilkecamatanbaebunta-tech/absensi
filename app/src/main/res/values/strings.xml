@@ -1,0 +1,24 @@
+<resources>
+    <string name="app_name">Absen Bentenna</string>
+    <string name="school_full_name">UPT SD Negeri 029 Bentenna</string>
+    <string name="school_subtitle">Sistem Presensi QR Code Realtime</string>
+    <string name="nav_home">Beranda</string>
+    <string name="nav_scan">Scan QR</string>
+    <string name="nav_students">Murid</string>
+    <string name="nav_reports">Laporan</string>
+    <string name="action_sign_in_google">Masuk dengan Google</string>
+    <string name="action_sign_out">Keluar</string>
+    <string name="action_send_wa">Kirim WA</string>
+    <string name="action_add_student">Tambah Murid</string>
+    <string name="action_save">Simpan</string>
+    <string name="action_cancel">Batal</string>
+    <string name="action_delete">Hapus</string>
+    <string name="action_export_csv">Ekspor CSV</string>
+    <string name="action_share_card">Bagikan Kartu QR</string>
+    <string name="cd_school_hero">Ilustrasi sekolah UPT SD Negeri 029 Bentenna</string>
+    <string name="cd_empty_state">Ilustrasi belum ada data kehadiran</string>
+    <string name="cd_settings">Pengaturan sekolah dan profil guru</string>
+    <string name="cd_back">Kembali</string>
+    <string name="cd_torch_toggle">Nyalakan atau matikan lampu senter</string>
+    <string name="cd_qr_card">Kode QR kehadiran murid</string>
+</resources>

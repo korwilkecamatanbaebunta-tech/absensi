@@ -1,0 +1,6 @@
+{
+  "name": "Absen Bentenna",
+  "description": "Aplikasi kehadiran murid UPT SD Negeri 029 Bentenna dengan scan QR Code realtime, laporan harian & bulanan guru, serta notifikasi WhatsApp orang tua/wali.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

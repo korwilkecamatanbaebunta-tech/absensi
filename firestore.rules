@@ -1,0 +1,208 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTimeHHmm(value) {
+      return value is string && value.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+    }
+
+    function isValidTimeHHmmssOrEmpty(value) {
+      return value is string && (value == '' || value.matches('^([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]$'));
+    }
+
+    function isValidDateKey(value) {
+      return value is string && value.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isValidMonthKey(value) {
+      return value is string && value.matches('^[0-9]{4}-[0-9]{2}$');
+    }
+
+    // --- Entity Validation Helpers ---
+    function isValidTeacherProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.teacherName is string && data.teacherName.size() >= 1 && data.teacherName.size() <= 100 &&
+        (!('teacherEmail' in data) || (data.teacherEmail is string && data.teacherEmail.size() <= 150)) &&
+        data.schoolName is string && data.schoolName.size() >= 1 && data.schoolName.size() <= 120 &&
+        (!('principalName' in data) || (data.principalName is string && data.principalName.size() <= 100)) &&
+        (!('principalNip' in data) || (data.principalNip is string && data.principalNip.size() <= 40)) &&
+        (!('homeroomClass' in data) || (data.homeroomClass is string && data.homeroomClass.size() <= 30)) &&
+        isValidTimeHHmm(data.arrivalCutoff) &&
+        isValidTimeHHmm(data.departureStart) &&
+        data.autoOpenWhatsApp is bool &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidStudent(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 100 &&
+        data.nisn is string && data.nisn.size() >= 1 && data.nisn.size() <= 30 &&
+        (!('nis' in data) || (data.nis is string && data.nis.size() <= 30)) &&
+        data.gender is string && (data.gender == 'L' || data.gender == 'P') &&
+        data.className is string && data.className.size() >= 1 && data.className.size() <= 30 &&
+        data.parentName is string && data.parentName.size() >= 1 && data.parentName.size() <= 100 &&
+        data.parentPhone is string && data.parentPhone.size() >= 8 && data.parentPhone.size() <= 20 &&
+        data.parentPhone.matches('^[0-9]+$') &&
+        data.qrCodeValue is string && data.qrCodeValue.size() >= 3 && data.qrCodeValue.size() <= 120 &&
+        data.active is bool &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAttendance(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        isValidId(data.studentId) &&
+        data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 100 &&
+        data.nisn is string && data.nisn.size() >= 1 && data.nisn.size() <= 30 &&
+        data.className is string && data.className.size() >= 1 && data.className.size() <= 30 &&
+        data.parentName is string && data.parentName.size() <= 100 &&
+        data.parentPhone is string && data.parentPhone.size() <= 20 &&
+        isValidDateKey(data.dateKey) &&
+        isValidMonthKey(data.monthKey) &&
+        data.monthKey == data.dateKey[0:7] &&
+        data.status is string && data.status in ['HADIR', 'TERLAMBAT', 'IZIN', 'SAKIT', 'ALPA'] &&
+        isValidTimeHHmmssOrEmpty(data.checkInTime) &&
+        isValidTimeHHmmssOrEmpty(data.checkOutTime) &&
+        data.waCheckInSent is bool &&
+        data.waCheckOutSent is bool &&
+        data.notes is string && data.notes.size() <= 300 &&
+        data.recordedMethod is string && data.recordedMethod in ['QR', 'MANUAL'] &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- Teacher Profile & School Settings ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        incoming().keys().hasAll([
+          'userId', 'teacherName', 'schoolName', 'arrivalCutoff',
+          'departureStart', 'autoOpenWhatsApp', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'teacherName', 'teacherEmail', 'schoolName',
+          'principalName', 'principalNip', 'homeroomClass',
+          'arrivalCutoff', 'departureStart', 'autoOpenWhatsApp',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidTeacherProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidTeacherProfile(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'teacherName', 'teacherEmail', 'schoolName',
+          'principalName', 'principalNip', 'homeroomClass',
+          'arrivalCutoff', 'departureStart', 'autoOpenWhatsApp',
+          'updatedAt'
+        ]);
+
+      allow delete: if false;
+
+      // --- Student Registry ---
+      match /students/{studentId} {
+        allow get: if isOwner(userId) && isValidId(studentId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(studentId) &&
+          incoming().keys().hasAll([
+            'userId', 'fullName', 'nisn', 'gender', 'className',
+            'parentName', 'parentPhone', 'qrCodeValue', 'active',
+            'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'fullName', 'nisn', 'nis', 'gender', 'className',
+            'parentName', 'parentPhone', 'qrCodeValue', 'active',
+            'createdAt', 'updatedAt'
+          ]) &&
+          isValidStudent(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(studentId) &&
+          isValidStudent(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'fullName', 'nisn', 'nis', 'gender', 'className',
+            'parentName', 'parentPhone', 'qrCodeValue', 'active',
+            'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(studentId);
+      }
+
+      // --- Daily Attendance Records ---
+      match /attendance/{attendanceId} {
+        allow get: if isOwner(userId) && isValidId(attendanceId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(attendanceId) &&
+          incoming().keys().hasAll([
+            'userId', 'studentId', 'studentName', 'nisn', 'className',
+            'parentName', 'parentPhone', 'dateKey', 'monthKey', 'status',
+            'checkInTime', 'checkOutTime', 'waCheckInSent', 'waCheckOutSent',
+            'notes', 'recordedMethod', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'studentId', 'studentName', 'nisn', 'className',
+            'parentName', 'parentPhone', 'dateKey', 'monthKey', 'status',
+            'checkInTime', 'checkOutTime', 'waCheckInSent', 'waCheckOutSent',
+            'notes', 'recordedMethod', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidAttendance(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(attendanceId) &&
+          isValidAttendance(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().studentId == existing().studentId &&
+          incoming().dateKey == existing().dateKey &&
+          incoming().monthKey == existing().monthKey &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'studentName', 'nisn', 'className', 'parentName', 'parentPhone',
+            'status', 'checkInTime', 'checkOutTime',
+            'waCheckInSent', 'waCheckOutSent', 'notes', 'recordedMethod',
+            'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(attendanceId);
+      }
+    }
+  }
+}

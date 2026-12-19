@@ -1,0 +1,265 @@
+{
+  "entities": {
+    "TeacherProfile": {
+      "title": "TeacherProfile",
+      "description": "Profil guru dan pengaturan sekolah UPT SD Negeri 029 Bentenna.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID Firebase Auth guru pemilik ruang kerja."
+        },
+        "teacherName": {
+          "type": "string",
+          "description": "Nama lengkap guru."
+        },
+        "teacherEmail": {
+          "type": "string",
+          "description": "Email Google guru (opsional)."
+        },
+        "schoolName": {
+          "type": "string",
+          "description": "Nama sekolah."
+        },
+        "principalName": {
+          "type": "string",
+          "description": "Nama kepala sekolah (opsional)."
+        },
+        "principalNip": {
+          "type": "string",
+          "description": "NIP kepala sekolah (opsional)."
+        },
+        "homeroomClass": {
+          "type": "string",
+          "description": "Kelas binaan atau jabatan guru (opsional)."
+        },
+        "arrivalCutoff": {
+          "type": "string",
+          "description": "Batas jam datang tepat waktu format HH:mm (contoh 07:30)."
+        },
+        "departureStart": {
+          "type": "string",
+          "description": "Jam mulai pulang format HH:mm (contoh 12:00)."
+        },
+        "autoOpenWhatsApp": {
+          "type": "boolean",
+          "description": "Otomatis membuka WhatsApp orang tua setelah scan QR berhasil."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembuatan profil (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan profil (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "teacherName",
+        "schoolName",
+        "arrivalCutoff",
+        "departureStart",
+        "autoOpenWhatsApp",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Student": {
+      "title": "Student",
+      "description": "Data murid beserta kode QR unik dan kontak WhatsApp orang tua/wali.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID guru pemilik data."
+        },
+        "fullName": {
+          "type": "string",
+          "description": "Nama lengkap murid."
+        },
+        "nisn": {
+          "type": "string",
+          "description": "Nomor Induk Siswa Nasional (NISN)."
+        },
+        "nis": {
+          "type": "string",
+          "description": "Nomor Induk Sekolah (opsional)."
+        },
+        "gender": {
+          "type": "string",
+          "enum": ["L", "P"],
+          "description": "Jenis kelamin murid (L = Laki-laki, P = Perempuan)."
+        },
+        "className": {
+          "type": "string",
+          "description": "Nama kelas murid (contoh: Kelas 1, Kelas 4A)."
+        },
+        "parentName": {
+          "type": "string",
+          "description": "Nama orang tua atau wali murid."
+        },
+        "parentPhone": {
+          "type": "string",
+          "description": "Nomor WhatsApp orang tua dalam format digit internasional (628...)."
+        },
+        "qrCodeValue": {
+          "type": "string",
+          "description": "Isi payload QR Code unik murid."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Status aktif murid."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembuatan data murid (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan data murid (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "fullName",
+        "nisn",
+        "gender",
+        "className",
+        "parentName",
+        "parentPhone",
+        "qrCodeValue",
+        "active",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AttendanceRecord": {
+      "title": "AttendanceRecord",
+      "description": "Catatan kehadiran harian murid (datang & pulang) beserta status pengiriman WhatsApp.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID guru pemilik catatan."
+        },
+        "studentId": {
+          "type": "string",
+          "description": "ID dokumen murid terkait."
+        },
+        "studentName": {
+          "type": "string",
+          "description": "Nama murid (denormalisasi untuk tampilan realtime)."
+        },
+        "nisn": {
+          "type": "string",
+          "description": "NISN murid."
+        },
+        "className": {
+          "type": "string",
+          "description": "Kelas murid."
+        },
+        "parentName": {
+          "type": "string",
+          "description": "Nama orang tua/wali."
+        },
+        "parentPhone": {
+          "type": "string",
+          "description": "Nomor WhatsApp orang tua/wali."
+        },
+        "dateKey": {
+          "type": "string",
+          "description": "Tanggal format YYYY-MM-DD."
+        },
+        "monthKey": {
+          "type": "string",
+          "description": "Bulan format YYYY-MM."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["HADIR", "TERLAMBAT", "IZIN", "SAKIT", "ALPA"],
+          "description": "Status kehadiran harian."
+        },
+        "checkInTime": {
+          "type": "string",
+          "description": "Waktu scan datang format HH:mm:ss (kosong jika belum datang)."
+        },
+        "checkOutTime": {
+          "type": "string",
+          "description": "Waktu scan pulang format HH:mm:ss (kosong jika belum pulang)."
+        },
+        "waCheckInSent": {
+          "type": "boolean",
+          "description": "Menandai apakah laporan WA datang telah dibuka/dikirim."
+        },
+        "waCheckOutSent": {
+          "type": "boolean",
+          "description": "Menandai apakah laporan WA pulang telah dibuka/dikirim."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Catatan tambahan guru (misalnya alasan izin/sakit)."
+        },
+        "recordedMethod": {
+          "type": "string",
+          "enum": ["QR", "MANUAL"],
+          "description": "Metode pencatatan kehadiran."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu catatan dibuat (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu catatan diperbarui (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "studentId",
+        "studentName",
+        "nisn",
+        "className",
+        "parentName",
+        "parentPhone",
+        "dateKey",
+        "monthKey",
+        "status",
+        "checkInTime",
+        "checkOutTime",
+        "waCheckInSent",
+        "waCheckOutSent",
+        "notes",
+        "recordedMethod",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/TeacherProfile"
+      },
+      "description": "Dokumen profil guru dan pengaturan sekolah per akun Google."
+    },
+    "/users/{userId}/students/{studentId}": {
+      "schema": {
+        "$ref": "#/entities/Student"
+      },
+      "description": "Daftar murid milik guru untuk pemindaian QR dan laporan."
+    },
+    "/users/{userId}/attendance/{attendanceId}": {
+      "schema": {
+        "$ref": "#/entities/AttendanceRecord"
+      },
+      "description": "Rekaman kehadiran harian murid (ID deterministik YYYY-MM-DD_studentId)."
+    }
+  }
+}
