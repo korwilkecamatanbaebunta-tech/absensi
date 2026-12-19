@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -29,10 +31,13 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Chat
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.UploadFile
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -79,7 +84,9 @@ import com.example.ui.components.ErrorBanner
 import com.example.ui.theme.GoldTertiary
 import com.example.ui.theme.MonoFontFamily
 import com.example.ui.theme.WhatsAppGreen
+import com.example.util.CsvImportPreview
 import com.example.util.QrCodeGenerator
+import com.example.util.StudentCsvImporter
 import com.example.util.WhatsAppHelper
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -92,6 +99,7 @@ fun StudentsScreen(
     openAddImmediately: Boolean,
     onAddSheetConsumed: () -> Unit,
     onSaveStudent: (Student, onSuccess: (Student) -> Unit) -> Unit,
+    onImportStudents: (List<Student>, onDone: () -> Unit) -> Unit,
     onDeleteStudent: (Student) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -102,6 +110,26 @@ fun StudentsScreen(
     var showFormSheet by remember { mutableStateOf(false) }
     var qrPreviewStudent by remember { mutableStateOf<Student?>(null) }
     var pendingDeleteStudent by remember { mutableStateOf<Student?>(null) }
+    var importPreview by remember { mutableStateOf<CsvImportPreview?>(null) }
+    var importReadError by remember { mutableStateOf<String?>(null) }
+
+    val csvPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            StudentCsvImporter.parseFromUri(
+                context = context,
+                uri = uri,
+                existingStudents = students,
+                userId = profile.userId
+            ).onSuccess { preview ->
+                importReadError = null
+                importPreview = preview
+            }.onFailure { err ->
+                importReadError = err.message ?: "Gagal membaca file CSV."
+            }
+        }
+    }
 
     LaunchedEffect(openAddImmediately) {
         if (openAddImmediately) {
@@ -156,6 +184,63 @@ fun StudentsScreen(
 
             if (errorMessage != null) {
                 item { ErrorBanner(message = errorMessage) }
+            }
+
+            if (importReadError != null) {
+                item { ErrorBanner(message = importReadError!!) }
+            }
+
+            // Bulk CSV Upload & Template Bar
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = {
+                            importReadError = null
+                            csvPickerLauncher.launch(
+                                arrayOf(
+                                    "text/csv",
+                                    "text/comma-separated-values",
+                                    "application/csv",
+                                    "text/plain",
+                                    "*/*"
+                                )
+                            )
+                        },
+                        enabled = !isSaving,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .testTag("import_csv_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.UploadFile,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Impor CSV", maxLines = 1, softWrap = false)
+                    }
+                    OutlinedButton(
+                        onClick = { StudentCsvImporter.shareTemplateCsv(context) },
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .testTag("download_template_csv_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Download,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Template CSV", maxLines = 1, softWrap = false)
+                    }
+                }
             }
 
             item {
@@ -303,6 +388,62 @@ fun StudentsScreen(
                 pendingDeleteStudent = null
             },
             onDismiss = { pendingDeleteStudent = null }
+        )
+    }
+
+    val previewImport = importPreview
+    if (previewImport != null) {
+        AlertDialog(
+            onDismissRequest = { importPreview = null },
+            title = {
+                Text("Konfirmasi Impor Murid", style = MaterialTheme.typography.titleLarge)
+            },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "Ditemukan ${previewImport.validStudents.size} data valid (${previewImport.newCount} murid baru, ${previewImport.updateCount} pembaruan NISN sama).",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    if (previewImport.validStudents.isNotEmpty()) {
+                        Text(
+                            text = previewImport.validStudents.take(5)
+                                .joinToString("\n") { "• ${it.fullName} (${it.className}, NISN ${it.nisn})" } +
+                                if (previewImport.validStudents.size > 5) "\n...dan ${previewImport.validStudents.size - 5} murid lainnya" else "",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (previewImport.errors.isNotEmpty()) {
+                        ErrorBanner(
+                            message = "${previewImport.errors.size} baris dilewati:\n" +
+                                previewImport.errors.take(4)
+                                    .joinToString("\n") { "Baris ${it.lineNumber}: ${it.reason}" }
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val list = previewImport.validStudents
+                        importPreview = null
+                        onImportStudents(list) {}
+                    },
+                    enabled = previewImport.validStudents.isNotEmpty() && !isSaving,
+                    modifier = Modifier.testTag("confirm_import_csv_button")
+                ) {
+                    Text("Impor ${previewImport.validStudents.size} Murid")
+                }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = { importPreview = null }) {
+                    Text("Batal")
+                }
+            }
         )
     }
 }

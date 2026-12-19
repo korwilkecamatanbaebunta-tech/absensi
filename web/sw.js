@@ -1,4 +1,4 @@
-const CACHE_NAME = "absen-bentenna-v1";
+const CACHE_NAME = "absen-bentenna-v2";
 const ASSETS = [
   "/",
   "/index.html",
@@ -6,7 +6,8 @@ const ASSETS = [
   "/app.js",
   "/manifest.webmanifest",
   "/assets/icon-192.png",
-  "/assets/hero.jpg"
+  "/assets/hero.jpg",
+  "/assets/template_impor_murid_sdn029.csv"
 ];
 
 self.addEventListener("install", (event) => {

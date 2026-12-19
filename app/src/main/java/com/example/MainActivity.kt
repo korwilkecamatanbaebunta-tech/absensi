@@ -342,6 +342,7 @@ private fun AuthenticatedAppShell(
                             openAddImmediately = openAddStudentPrompt,
                             onAddSheetConsumed = { openAddStudentPrompt = false },
                             onSaveStudent = viewModel::saveStudent,
+                            onImportStudents = viewModel::importStudents,
                             onDeleteStudent = viewModel::deleteStudent,
                             modifier = contentModifier
                         )

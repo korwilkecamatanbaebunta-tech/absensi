@@ -294,6 +294,90 @@ class AttendanceRepository(
         }
     }
 
+    suspend fun importStudentsBatch(
+        students: List<Student>
+    ): Result<com.example.util.CsvImportResult> {
+        val basePath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/students"
+        return try {
+            val uid = requireUserId()
+            var added = 0
+            var updated = 0
+            val col = studentsCol(uid)
+
+            // Commit in chunks of 400 to stay safely below Firestore's 500-op batch limit
+            students.chunked(400).forEach { chunk ->
+                val batch = db.batch()
+                for (student in chunk) {
+                    val fullName = student.fullName.trim().take(100)
+                    val nisn = student.nisn.trim().take(30)
+                    val nis = student.nis.trim().take(30)
+                    val gender = if (student.gender == "P") "P" else "L"
+                    val className = student.className.trim().take(30)
+                    val parentName = student.parentName.trim().take(100)
+                    val phone = normalizePhoneDigits(student.parentPhone)
+                    if (fullName.isEmpty() || nisn.isEmpty() || parentName.isEmpty() || phone.length !in 8..20) {
+                        continue
+                    }
+                    val qrValue = student.qrCodeValue.trim().take(120).ifBlank {
+                        "BENTENNA-${DateTimeHelper.sanitizeIdPart(nisn)}"
+                    }
+                    if (student.id.isBlank()) {
+                        val docRef = col.document()
+                        batch.set(
+                            docRef,
+                            mapOf(
+                                "userId" to uid,
+                                "fullName" to fullName,
+                                "nisn" to nisn,
+                                "nis" to nis,
+                                "gender" to gender,
+                                "className" to className,
+                                "parentName" to parentName,
+                                "parentPhone" to phone,
+                                "qrCodeValue" to qrValue,
+                                "active" to true,
+                                "createdAt" to FieldValue.serverTimestamp(),
+                                "updatedAt" to FieldValue.serverTimestamp()
+                            )
+                        )
+                        added++
+                    } else {
+                        val docRef = col.document(student.id)
+                        batch.update(
+                            docRef,
+                            mapOf(
+                                "fullName" to fullName,
+                                "nisn" to nisn,
+                                "nis" to nis,
+                                "gender" to gender,
+                                "className" to className,
+                                "parentName" to parentName,
+                                "parentPhone" to phone,
+                                "qrCodeValue" to qrValue,
+                                "active" to true,
+                                "updatedAt" to FieldValue.serverTimestamp()
+                            )
+                        )
+                        updated++
+                    }
+                }
+                batch.commit().await()
+            }
+            Result.success(
+                com.example.util.CsvImportResult(
+                    addedCount = added,
+                    updatedCount = updated,
+                    failedCount = (students.size - added - updated).coerceAtLeast(0)
+                )
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, basePath)
+            Result.failure(e)
+        }
+    }
+
     suspend fun deleteStudent(studentId: String): Result<Unit> {
         var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/students/$studentId"
         return try {

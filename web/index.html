@@ -144,6 +144,12 @@
         <div class="muted" id="studentsCountSub">0 murid terdaftar</div>
       </div>
 
+      <div class="btn-row">
+        <button class="btn btn-primary" id="importCsvBtn" type="button">⬆️ Impor CSV</button>
+        <a class="btn btn-outline" id="downloadTemplateBtn" href="/assets/template_impor_murid_sdn029.csv" download="Template_Impor_Murid_SDN029.csv" style="text-decoration:none;">⬇️ Template CSV</a>
+      </div>
+      <input type="file" id="csvFileInput" accept=".csv,text/csv,text/plain" style="display:none;" />
+
       <input class="input" id="studentSearchInput" type="search" placeholder="Cari nama murid, NISN, atau wali..." />
 
       <div class="chip-row" id="studentClassChips"></div>

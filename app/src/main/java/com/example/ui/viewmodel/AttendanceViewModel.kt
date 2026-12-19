@@ -258,6 +258,27 @@ class AttendanceViewModel(
         }
     }
 
+    fun importStudents(students: List<Student>, onDone: () -> Unit = {}) {
+        if (_isSaving.value || students.isEmpty()) return
+        _isSaving.value = true
+        viewModelScope.launch {
+            val result = repository.importStudentsBatch(students)
+            _isSaving.value = false
+            result.onSuccess { summary ->
+                _events.emit(
+                    AppEvent.ToastMessage(
+                        "Impor selesai: ${summary.addedCount} baru, ${summary.updatedCount} diperbarui."
+                    )
+                )
+                onDone()
+            }.onFailure { err ->
+                _events.emit(
+                    AppEvent.ToastMessage(err.message ?: "Gagal mengimpor data murid dari CSV.")
+                )
+            }
+        }
+    }
+
     fun deleteStudent(student: Student) {
         viewModelScope.launch {
             val result = repository.deleteStudent(student.id)

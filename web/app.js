@@ -874,6 +874,218 @@
     });
   }
 
+  // --- Bulk CSV Student Importer ---
+  function splitCsvLine(line, delimiter) {
+    const out = [];
+    let cur = "";
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"') {
+        if (inQuotes && i + 1 < line.length && line[i + 1] === '"') {
+          cur += '"';
+          i++;
+        } else {
+          inQuotes = !inQuotes;
+        }
+      } else if (ch === delimiter && !inQuotes) {
+        out.push(cur);
+        cur = "";
+      } else {
+        cur += ch;
+      }
+    }
+    out.push(cur);
+    return out;
+  }
+
+  function normalizeHeader(raw) {
+    return String(raw || "").trim().toLowerCase().replace(/[\s\-/]+/g, "_");
+  }
+
+  function normalizeGender(raw) {
+    const g = String(raw || "").trim().toUpperCase();
+    return g.startsWith("P") || g === "W" || g === "FEMALE" ? "P" : "L";
+  }
+
+  function normalizeClassName(raw) {
+    const c = String(raw || "").trim();
+    if (!c) return "Kelas 1";
+    if (/^[1-6][A-Za-z]?$/.test(c)) return `Kelas ${c.toUpperCase()}`;
+    return c.slice(0, 30);
+  }
+
+  function buildCsvColumnIndex(headers) {
+    function find(keys, excludeFn, fallback) {
+      const exact = headers.findIndex((h) => !(excludeFn && excludeFn(h)) && keys.some((k) => h === k));
+      if (exact >= 0) return exact;
+      const partial = headers.findIndex((h) => !(excludeFn && excludeFn(h)) && keys.some((k) => h.includes(k)));
+      return partial >= 0 ? partial : fallback;
+    }
+    return {
+      fullName: find(["nama_lengkap", "nama_murid", "nama_siswa", "nama"], (h) => h.includes("ortu") || h.includes("wali") || h.includes("orang"), 0),
+      nisn: find(["nisn"], null, 1),
+      nis: find(["nis_lokal", "nis_sekolah", "nis"], (h) => h.includes("nisn"), null),
+      gender: find(["jenis_kelamin", "jk", "gender", "kelamin"], null, null),
+      className: find(["kelas", "rombel", "class"], null, 4),
+      parentName: find(["nama_ortu", "nama_wali", "orang_tua", "ortu", "wali"], null, 5),
+      parentPhone: find(["no_wa_ortu", "no_wa", "wa_ortu", "whatsapp", "nomor_wa", "no_hp", "hp", "telepon", "telp", "phone"], null, 6)
+    };
+  }
+
+  function parseStudentsCsv(rawText) {
+    const cleaned = String(rawText || "").replace(/^\uFEFF/, "");
+    const rawLines = cleaned.split(/\r?\n/);
+    const nonEmpty = [];
+    for (let i = 0; i < rawLines.length; i++) {
+      if (rawLines[i].trim() !== "") nonEmpty.push({ idx: i, text: rawLines[i] });
+    }
+    if (nonEmpty.length === 0) {
+      return { validStudents: [], newCount: 0, updateCount: 0, errors: [{ line: 1, reason: "File CSV kosong." }] };
+    }
+
+    const first = nonEmpty[0].text;
+    const semiCount = (first.match(/;/g) || []).length;
+    const commaCount = (first.match(/,/g) || []).length;
+    const delimiter = semiCount > commaCount ? ";" : ",";
+
+    const headerTokens = splitCsvLine(first, delimiter).map(normalizeHeader);
+    const hasHeader = headerTokens.some((h) => h.includes("nama") || h.includes("nisn") || h.includes("kelas") || h.includes("wa"));
+    const col = hasHeader
+      ? buildCsvColumnIndex(headerTokens)
+      : { fullName: 0, nisn: 1, nis: 2, gender: 3, className: 4, parentName: 5, parentPhone: 6 };
+    const dataLines = hasHeader ? nonEmpty.slice(1) : nonEmpty;
+
+    const existingByNisn = new Map();
+    for (const s of state.students) {
+      existingByNisn.set(String(s.nisn || "").trim().toLowerCase(), s);
+    }
+    const seenNisn = new Set();
+    const validStudents = [];
+    const errors = [];
+    let newCount = 0;
+    let updateCount = 0;
+
+    for (const row of dataLines) {
+      const lineNum = row.idx + 1;
+      const cols = splitCsvLine(row.text, delimiter);
+      const fullName = String(cols[col.fullName] ?? "").trim().slice(0, 100);
+      const nisn = String(cols[col.nisn] ?? "").trim().replace(/^'/, "").replace(/\s+/g, "").slice(0, 30);
+      const nis = col.nis !== null ? String(cols[col.nis] ?? "").trim().replace(/^'/, "").slice(0, 30) : "";
+      const gender = normalizeGender(col.gender !== null ? cols[col.gender] : "");
+      const className = normalizeClassName(cols[col.className]);
+      const parentName = String(cols[col.parentName] ?? "").trim().slice(0, 100);
+      const rawPhone = String(cols[col.parentPhone] ?? "").trim().replace(/^'/, "");
+      const parentPhone = normalizePhone(rawPhone);
+
+      if (!fullName) {
+        errors.push({ line: lineNum, reason: "Nama lengkap kosong" });
+        continue;
+      }
+      if (!nisn) {
+        errors.push({ line: lineNum, reason: `${fullName}: NISN kosong` });
+        continue;
+      }
+      if (!parentName) {
+        errors.push({ line: lineNum, reason: `${fullName}: Nama orang tua/wali kosong` });
+        continue;
+      }
+      if (parentPhone.length < 8 || parentPhone.length > 20) {
+        errors.push({ line: lineNum, reason: `${fullName}: Nomor WA tidak valid` });
+        continue;
+      }
+      const key = nisn.toLowerCase();
+      if (seenNisn.has(key)) {
+        errors.push({ line: lineNum, reason: `${fullName}: NISN ${nisn} ganda di dalam file` });
+        continue;
+      }
+      seenNisn.add(key);
+
+      const existing = existingByNisn.get(key);
+      if (existing) updateCount++;
+      else newCount++;
+
+      validStudents.push({
+        id: existing ? existing.id : `stu_${Date.now()}_${validStudents.length}`,
+        fullName,
+        nisn,
+        nis: nis || existing?.nis || "",
+        gender,
+        className,
+        parentName,
+        parentPhone,
+        qrCodeValue: existing?.qrCodeValue || `BENTENNA-${safeId(nisn)}`
+      });
+    }
+
+    return { validStudents, newCount, updateCount, errors };
+  }
+
+  function openCsvPreviewModal(preview) {
+    openModal((root) => {
+      root.appendChild(modalHeader("Pratinjau Impor CSV Murid"));
+
+      root.appendChild(el("div", { className: "card", style: "background:var(--surface-alt);margin-bottom:12px;" }, [
+        el("div", { style: "font-weight:700;font-size:14px;", textContent: `${preview.validStudents.length} murid siap diimpor` }),
+        el("div", { className: "muted", style: "margin-top:4px;", textContent: `• ${preview.newCount} murid baru   • ${preview.updateCount} diperbarui (NISN sama)` }),
+        preview.errors.length > 0
+          ? el("div", { style: "margin-top:6px;font-size:12.5px;font-weight:600;color:var(--alpa-fg);", textContent: `${preview.errors.length} baris dilewati karena data kurang lengkap` })
+          : null
+      ]));
+
+      if (preview.validStudents.length > 0) {
+        const sampleWrap = el("div", { style: "display:flex;flex-direction:column;gap:6px;margin-bottom:12px;" }, [
+          el("div", { style: "font-size:12.5px;font-weight:700;color:var(--muted);", textContent: "Contoh data yang akan masuk:" })
+        ]);
+        for (const s of preview.validStudents.slice(0, 5)) {
+          sampleWrap.appendChild(el("div", { className: "item-card", style: "padding:10px 12px;" }, [
+            el("div", { className: "item-body" }, [
+              el("div", { className: "item-name", style: "font-size:13.5px;", textContent: `${s.fullName} (${s.className})` }),
+              el("div", { className: "item-meta mono", style: "font-size:11.5px;", textContent: `NISN ${s.nisn} • Wali: ${s.parentName} (+${s.parentPhone})` })
+            ])
+          ]));
+        }
+        if (preview.validStudents.length > 5) {
+          sampleWrap.appendChild(el("div", { className: "muted", style: "font-size:12px;", textContent: `...dan ${preview.validStudents.length - 5} murid lainnya.` }));
+        }
+        root.appendChild(sampleWrap);
+      }
+
+      if (preview.errors.length > 0) {
+        const errWrap = el("div", { style: "max-height:140px;overflow-y:auto;background:#FDF2F2;border:1px solid #F5CACA;border-radius:10px;padding:10px;margin-bottom:12px;" }, [
+          el("div", { style: "font-size:12px;font-weight:700;color:var(--alpa-fg);margin-bottom:4px;", textContent: "Detail baris yang dilewati:" })
+        ]);
+        for (const err of preview.errors.slice(0, 20)) {
+          errWrap.appendChild(el("div", { style: "font-size:12px;color:#7A2727;", textContent: `Baris ${err.line}: ${err.reason}` }));
+        }
+        if (preview.errors.length > 20) {
+          errWrap.appendChild(el("div", { style: "font-size:11.5px;color:#7A2727;margin-top:4px;", textContent: `...dan ${preview.errors.length - 20} baris lainnya.` }));
+        }
+        root.appendChild(errWrap);
+      }
+
+      root.appendChild(el("div", { className: "btn-row" }, [
+        el("button", { className: "btn btn-outline", type: "button", textContent: "Batal", onClick: closeModal }),
+        preview.validStudents.length > 0
+          ? el("button", {
+              className: "btn btn-primary",
+              type: "button",
+              textContent: `Impor ${preview.validStudents.length} Murid`,
+              onClick: () => {
+                const byId = new Map(state.students.map((s) => [s.id, s]));
+                for (const st of preview.validStudents) byId.set(st.id, st);
+                state.students = Array.from(byId.values());
+                saveState();
+                renderAll();
+                closeModal();
+                showToast(`Impor selesai: ${preview.newCount} baru, ${preview.updateCount} diperbarui.`);
+              }
+            })
+          : null
+      ]));
+    });
+  }
+
   // --- Rendering ---
   function renderHeader() {
     $("greetingText").textContent = `${greetingByHour()},`;
@@ -1260,6 +1472,23 @@
     saveState();
   });
   $("openManualLookupBtn").addEventListener("click", openManualLookupModal);
+  $("importCsvBtn").addEventListener("click", () => $("csvFileInput").click());
+  $("csvFileInput").addEventListener("change", (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const preview = parseStudentsCsv(String(reader.result || ""));
+        openCsvPreviewModal(preview);
+      } catch (_) {
+        showToast("Gagal membaca file CSV.");
+      }
+    };
+    reader.onerror = () => showToast("Gagal membaca file CSV.");
+    reader.readAsText(file, "UTF-8");
+  });
   $("studentSearchInput").addEventListener("input", renderStudents);
   $("addStudentFab").addEventListener("click", () => openStudentFormModal());
   $("reportTabDaily").addEventListener("click", () => { reportTab = "daily"; renderReports(); });
