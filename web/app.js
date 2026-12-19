@@ -8,7 +8,7 @@
     TERLAMBAT: { label: "Terlambat", cls: "b-terlambat" },
     IZIN: { label: "Izin", cls: "b-izin" },
     SAKIT: { label: "Sakit", cls: "b-sakit" },
-    ALPA: { label: "Alpa", cls: "b-alpa" }
+    ALPA: { label: "Tanpa Keterangan", cls: "b-alpa" }
   };
 
   function defaultState() {
@@ -16,6 +16,10 @@
       profile: {
         schoolName: "UPT SD Negeri 029 Bentenna",
         teacherName: "Guru SDN 029 Bentenna",
+        teacherNip: "",
+        schoolCity: "Baebunta",
+        semester: "GANJIL",
+        academicYear: "2026/2027",
         homeroomClass: "Semua Kelas",
         principalName: "",
         principalNip: "",
@@ -218,11 +222,21 @@
     const statusLabel = {
       HADIR: "Hadir (Tepat Waktu)",
       TERLAMBAT: "Hadir (Terlambat)",
-      IZIN: "Izin",
-      SAKIT: "Sakit",
-      ALPA: "Belum Hadir / Alpa"
+      IZIN: "Izin (I)",
+      SAKIT: "Sakit (S)",
+      ALPA: "Tanpa Keterangan (TK)"
     }[rec.status] || rec.status;
     const noteLine = rec.notes ? `\nKet.   : ${rec.notes}` : "";
+    let detailLines;
+    if (rec.status === "SAKIT") {
+      detailLines = `Status : *${statusLabel}*${noteLine}\n\nSemoga ananda lekas sembuh.`;
+    } else if (rec.status === "IZIN") {
+      detailLines = `Status : *${statusLabel}*${noteLine}\n\nTerima kasih atas pemberitahuannya.`;
+    } else if (rec.status === "ALPA") {
+      detailLines = `Status : *${statusLabel}*${noteLine}\n\nMohon konfirmasi kehadiran ananda hari ini.`;
+    } else {
+      detailLines = `Status : *${statusLabel}*\nJam    : ${rec.checkInTime ? shortTime(rec.checkInTime) + " WITA" : "-"}${noteLine}`;
+    }
     return [
       `*${state.profile.schoolName}*`,
       `${greetingByHour()}, Yth. Bapak/Ibu *${rec.parentName || "Orang Tua/Wali"}*.`,
@@ -230,8 +244,7 @@
       `Info kehadiran ananda:`,
       `Nama   : *${rec.studentName}* (${rec.className})`,
       `Tgl    : ${formatDisplayDate(rec.dateKey)}`,
-      `Status : *${statusLabel}*`,
-      `Jam    : ${rec.checkInTime ? shortTime(rec.checkInTime) + " WITA" : "-"}${noteLine}`,
+      detailLines,
       ``,
       `Salam hangat,`,
       `*${getTeacherSignature()}*`
@@ -693,11 +706,48 @@
     }, "image/png");
   }
 
+  function recordManualAbsenceAndSendWa(student, status) {
+    const dateKey = todayDateKey();
+    const id = `${dateKey}_${student.id}`;
+    const existing = state.attendance[id];
+    const rec = {
+      id,
+      studentId: student.id,
+      studentName: student.fullName,
+      nisn: student.nisn,
+      className: student.className,
+      parentName: student.parentName,
+      parentPhone: student.parentPhone,
+      dateKey,
+      monthKey: dateKey.slice(0, 7),
+      status,
+      checkInTime: "",
+      checkOutTime: "",
+      waCheckInSent: existing?.waCheckInSent || false,
+      waCheckOutSent: false,
+      notes: "",
+      recordedMethod: "MANUAL"
+    };
+    state.attendance[id] = rec;
+    saveState();
+    renderAll();
+    const labelMap = { SAKIT: "Sakit (S)", IZIN: "Izin (I)", ALPA: "Tanpa Keterangan (TK)" };
+    showToast(`${student.fullName} tercatat ${labelMap[status] || status}.`);
+    if (openWhatsApp(student.parentPhone, buildArrivalMessage(rec))) {
+      markWaSent(id, "CHECK_IN");
+    }
+  }
+
   function openManualLookupModal() {
     openModal((root) => {
       root.appendChild(modalHeader(`Catat ${scanMode === "CHECK_IN" ? "Datang" : "Pulang"} Manual`));
+      root.appendChild(el("div", {
+        className: "muted",
+        style: "margin-bottom:10px;font-size:12.5px;",
+        textContent: `Ketuk nama murid untuk ${scanMode === "CHECK_IN" ? "Datang" : "Pulang"}, atau pilih Sakit / Izin / TK (langsung kirim WA).`
+      }));
       const qInput = el("input", { className: "input", type: "search", placeholder: "Cari nama murid, NISN, atau kelas..." });
-      const listEl = el("div", { style: "display:flex;flex-direction:column;gap:8px;margin-top:12px;max-height:55vh;overflow-y:auto;" });
+      const listEl = el("div", { style: "display:flex;flex-direction:column;gap:10px;margin-top:12px;max-height:55vh;overflow-y:auto;" });
 
       function draw() {
         clearNode(listEl);
@@ -710,19 +760,46 @@
           return;
         }
         for (const s of items) {
-          listEl.appendChild(el("button", {
+          listEl.appendChild(el("div", {
             className: "item-card",
-            type: "button",
-            style: "width:100%;text-align:left;cursor:pointer;",
-            onClick: () => {
-              closeModal();
-              recordScanForStudent(s, scanMode);
-            }
+            style: "flex-direction:column;align-items:stretch;gap:10px;"
           }, [
-            el("div", { className: `avatar ${s.gender === "P" ? "female" : ""}`, textContent: s.fullName.slice(0, 1).toUpperCase() }),
-            el("div", { className: "item-body" }, [
-              el("div", { className: "item-name", textContent: s.fullName }),
-              el("div", { className: "item-meta mono", textContent: `${s.className} • NISN ${s.nisn}` })
+            el("button", {
+              type: "button",
+              style: "display:flex;align-items:center;gap:12px;background:none;border:0;padding:0;text-align:left;cursor:pointer;width:100%;",
+              onClick: () => {
+                closeModal();
+                recordScanForStudent(s, scanMode);
+              }
+            }, [
+              el("div", { className: `avatar ${s.gender === "P" ? "female" : ""}`, textContent: s.fullName.slice(0, 1).toUpperCase() }),
+              el("div", { className: "item-body" }, [
+                el("div", { className: "item-name", textContent: s.fullName }),
+                el("div", { className: "item-meta mono", textContent: `${s.className} • NISN ${s.nisn}` })
+              ])
+            ]),
+            el("div", { style: "display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;" }, [
+              el("button", {
+                className: "btn b-sakit",
+                type: "button",
+                style: "min-height:44px;padding:8px 6px;font-size:12.5px;border:1px solid currentColor;border-radius:10px;",
+                textContent: "Sakit (S)",
+                onClick: () => { closeModal(); recordManualAbsenceAndSendWa(s, "SAKIT"); }
+              }),
+              el("button", {
+                className: "btn b-izin",
+                type: "button",
+                style: "min-height:44px;padding:8px 6px;font-size:12.5px;border:1px solid currentColor;border-radius:10px;",
+                textContent: "Izin (I)",
+                onClick: () => { closeModal(); recordManualAbsenceAndSendWa(s, "IZIN"); }
+              }),
+              el("button", {
+                className: "btn b-alpa",
+                type: "button",
+                style: "min-height:44px;padding:8px 6px;font-size:12.5px;border:1px solid currentColor;border-radius:10px;",
+                textContent: "TK",
+                onClick: () => { closeModal(); recordManualAbsenceAndSendWa(s, "ALPA"); }
+              })
             ])
           ]));
         }
@@ -746,38 +823,49 @@
       noteInput.value = existing?.notes || "";
       root.appendChild(el("div", { className: "field" }, [el("label", { textContent: "Status Kehadiran" }), sel]));
       root.appendChild(el("div", { className: "field" }, [el("label", { textContent: "Catatan (Opsional)" }), noteInput]));
-      root.appendChild(el("div", { className: "btn-row" }, [
+      function commitManual(sendWa) {
+        const st = sel.value;
+        const keepTimes = st === "HADIR" || st === "TERLAMBAT";
+        const rec = {
+          id,
+          studentId: student.id,
+          studentName: student.fullName,
+          nisn: student.nisn,
+          className: student.className,
+          parentName: student.parentName,
+          parentPhone: student.parentPhone,
+          dateKey,
+          monthKey: dateKey.slice(0, 7),
+          status: st,
+          checkInTime: keepTimes ? (existing?.checkInTime || currentTimeHHmmss()) : "",
+          checkOutTime: keepTimes ? (existing?.checkOutTime || "") : "",
+          waCheckInSent: existing?.waCheckInSent || false,
+          waCheckOutSent: existing?.waCheckOutSent || false,
+          notes: noteInput.value.trim().slice(0, 300),
+          recordedMethod: "MANUAL"
+        };
+        state.attendance[id] = rec;
+        saveState();
+        renderAll();
+        closeModal();
+        showToast(`Status ${student.fullName} diperbarui ke ${STATUS_META[st].label}.`);
+        if (sendWa && openWhatsApp(student.parentPhone, buildArrivalMessage(rec))) {
+          markWaSent(id, "CHECK_IN");
+        }
+      }
+      root.appendChild(el("button", {
+        className: "btn btn-wa btn-full mt-12",
+        type: "button",
+        textContent: "💬 Simpan & Kirim WA",
+        onClick: () => commitManual(true)
+      }));
+      root.appendChild(el("div", { className: "btn-row mt-12" }, [
         el("button", { className: "btn btn-outline", type: "button", textContent: "Batal", onClick: closeModal }),
         el("button", {
           className: "btn btn-primary",
           type: "button",
           textContent: "Simpan Status",
-          onClick: () => {
-            const st = sel.value;
-            const keepTimes = st === "HADIR" || st === "TERLAMBAT";
-            state.attendance[id] = {
-              id,
-              studentId: student.id,
-              studentName: student.fullName,
-              nisn: student.nisn,
-              className: student.className,
-              parentName: student.parentName,
-              parentPhone: student.parentPhone,
-              dateKey,
-              monthKey: dateKey.slice(0, 7),
-              status: st,
-              checkInTime: keepTimes ? (existing?.checkInTime || currentTimeHHmmss()) : "",
-              checkOutTime: keepTimes ? (existing?.checkOutTime || "") : "",
-              waCheckInSent: existing?.waCheckInSent || false,
-              waCheckOutSent: existing?.waCheckOutSent || false,
-              notes: noteInput.value.trim().slice(0, 300),
-              recordedMethod: "MANUAL"
-            };
-            saveState();
-            renderAll();
-            closeModal();
-            showToast(`Status ${student.fullName} diperbarui ke ${STATUS_META[st].label}.`);
-          }
+          onClick: () => commitManual(false)
         })
       ]));
       if (existing) {
@@ -806,13 +894,31 @@
       const p = state.profile;
       const schoolInput = el("input", { className: "input", value: p.schoolName });
       const teacherInput = el("input", { className: "input", value: p.teacherName });
+      const teacherNipInput = el("input", { className: "input mono", value: p.teacherNip || "", placeholder: "Opsional" });
+      const semesterSel = el("select", {}, [
+        el("option", { value: "GANJIL", textContent: "Semester GANJIL" }),
+        el("option", { value: "GENAP", textContent: "Semester GENAP" })
+      ]);
+      semesterSel.value = (p.semester || "GANJIL").toUpperCase();
+      const yearInput = el("input", { className: "input mono", value: p.academicYear || "2026/2027", placeholder: "2026/2027" });
+      const cityInput = el("input", { className: "input", value: p.schoolCity || "Baebunta", placeholder: "Contoh: Baebunta" });
+      const principalInput = el("input", { className: "input", value: p.principalName || "", placeholder: "Opsional" });
+      const principalNipInput = el("input", { className: "input mono", value: p.principalNip || "", placeholder: "Opsional" });
       const cutoffInput = el("input", { className: "input mono", type: "time", value: p.arrivalCutoff });
       const departInput = el("input", { className: "input mono", type: "time", value: p.departureStart });
       const waCheck = el("input", { type: "checkbox" });
       waCheck.checked = !!p.autoOpenWhatsApp;
 
       root.appendChild(el("div", { className: "field" }, [el("label", { textContent: "Nama Sekolah" }), schoolInput]));
-      root.appendChild(el("div", { className: "field" }, [el("label", { textContent: "Nama Guru / Operator" }), teacherInput]));
+      root.appendChild(el("div", { className: "field" }, [el("label", { textContent: "Nama Guru / Wali Kelas" }), teacherInput]));
+      root.appendChild(el("div", { className: "field" }, [el("label", { textContent: "NIP Guru / Wali Kelas (Opsional)" }), teacherNipInput]));
+      root.appendChild(el("div", { className: "btn-row" }, [
+        el("div", { className: "field" }, [el("label", { textContent: "Semester Berjalan" }), semesterSel]),
+        el("div", { className: "field" }, [el("label", { textContent: "Tahun Pelajaran" }), yearInput])
+      ]));
+      root.appendChild(el("div", { className: "field" }, [el("label", { textContent: "Kota / Kecamatan (Tanda Tangan PDF)" }), cityInput]));
+      root.appendChild(el("div", { className: "field" }, [el("label", { textContent: "Nama Kepala Sekolah (Opsional)" }), principalInput]));
+      root.appendChild(el("div", { className: "field" }, [el("label", { textContent: "NIP Kepala Sekolah (Opsional)" }), principalNipInput]));
       root.appendChild(el("div", { className: "btn-row" }, [
         el("div", { className: "field" }, [el("label", { textContent: "Batas Datang" }), cutoffInput]),
         el("div", { className: "field" }, [el("label", { textContent: "Jam Pulang" }), departInput])
@@ -829,6 +935,12 @@
         onClick: () => {
           state.profile.schoolName = schoolInput.value.trim() || "UPT SD Negeri 029 Bentenna";
           state.profile.teacherName = teacherInput.value.trim() || "Guru SDN 029 Bentenna";
+          state.profile.teacherNip = teacherNipInput.value.trim();
+          state.profile.schoolCity = cityInput.value.trim() || "Baebunta";
+          state.profile.semester = semesterSel.value || "GANJIL";
+          state.profile.academicYear = yearInput.value.trim() || "2026/2027";
+          state.profile.principalName = principalInput.value.trim();
+          state.profile.principalNip = principalNipInput.value.trim();
           state.profile.arrivalCutoff = cutoffInput.value || "07:30";
           state.profile.departureStart = departInput.value || "12:00";
           state.profile.autoOpenWhatsApp = waCheck.checked;
@@ -1272,10 +1384,17 @@
         el("div", { className: "mini-box b-terlambat" }, [el("div", { className: "mini-num", textContent: sum.telat }), el("div", { className: "mini-lbl", textContent: "Telat" })]),
         el("div", { className: "mini-box b-izin" }, [el("div", { className: "mini-num", textContent: sum.izin }), el("div", { className: "mini-lbl", textContent: "Izin" })]),
         el("div", { className: "mini-box b-sakit" }, [el("div", { className: "mini-num", textContent: sum.sakit }), el("div", { className: "mini-lbl", textContent: "Sakit" })]),
-        el("div", { className: "mini-box b-alpa" }, [el("div", { className: "mini-num", textContent: sum.alpa }), el("div", { className: "mini-lbl", textContent: "Alpa" })])
+        el("div", { className: "mini-box b-alpa" }, [el("div", { className: "mini-num", textContent: sum.alpa }), el("div", { className: "mini-lbl", textContent: "TK" })])
       ]));
+      summaryCard.appendChild(el("button", {
+        className: "btn btn-primary btn-full",
+        type: "button",
+        style: "margin-bottom:8px;",
+        textContent: "📄 Unduh Laporan PDF (Format Resmi)",
+        onClick: () => openAttendancePdfPrintView(selectedDateKey.slice(0, 7), reportClassFilter, filteredStudents)
+      }));
       summaryCard.appendChild(el("div", { className: "btn-row" }, [
-        el("button", { className: "btn btn-primary", type: "button", textContent: "⬇ CSV Harian", onClick: () => exportDailyCsv(filteredStudents, recMap) }),
+        el("button", { className: "btn btn-outline", type: "button", textContent: "⬇ CSV Harian", onClick: () => exportDailyCsv(filteredStudents, recMap) }),
         el("button", { className: "btn btn-outline", type: "button", textContent: "📤 Bagikan WA", onClick: () => shareDailyText(filteredStudents, recMap, sum) })
       ]));
 
@@ -1340,10 +1459,17 @@
 
       summaryCard.appendChild(el("div", { style: "margin-bottom:12px;" }, [
         el("div", { style: "font-family:var(--font-display);font-weight:700;font-size:15px;", textContent: `Rata-Rata Kehadiran: ${avg}%` }),
-        el("div", { className: "muted mono", style: "margin-top:4px;", textContent: `H:${sumAll.h}  T:${sumAll.t}  I:${sumAll.i}  S:${sumAll.sk}  A:${sumAll.a}` })
+        el("div", { className: "muted mono", style: "margin-top:4px;", textContent: `H:${sumAll.h}  T:${sumAll.t}  S:${sumAll.sk}  I:${sumAll.i}  TK:${sumAll.a}` })
       ]));
+      summaryCard.appendChild(el("button", {
+        className: "btn btn-primary btn-full",
+        type: "button",
+        style: "margin-bottom:8px;",
+        textContent: "📄 Unduh Laporan PDF (Format Resmi)",
+        onClick: () => openAttendancePdfPrintView(selectedMonthKey, reportClassFilter, filteredStudents)
+      }));
       summaryCard.appendChild(el("div", { className: "btn-row" }, [
-        el("button", { className: "btn btn-primary", type: "button", textContent: "⬇ CSV Bulanan", onClick: () => exportMonthlyCsv(recaps) }),
+        el("button", { className: "btn btn-outline", type: "button", textContent: "⬇ CSV Bulanan", onClick: () => exportMonthlyCsv(recaps) }),
         el("button", { className: "btn btn-outline", type: "button", textContent: "📤 Bagikan Rekap", onClick: () => shareMonthlyText(recaps) })
       ]));
 
@@ -1364,13 +1490,202 @@
           el("div", { className: "mono", style: "display:flex;justify-content:space-between;font-size:12px;font-weight:600;" }, [
             el("span", { style: "color:var(--hadir-fg)", textContent: `H:${rc.h}` }),
             el("span", { style: "color:var(--telat-fg)", textContent: `T:${rc.t}` }),
-            el("span", { style: "color:var(--izin-fg)", textContent: `I:${rc.i}` }),
             el("span", { style: "color:var(--sakit-fg)", textContent: `S:${rc.sk}` }),
-            el("span", { style: "color:var(--alpa-fg)", textContent: `A:${rc.a}` })
+            el("span", { style: "color:var(--izin-fg)", textContent: `I:${rc.i}` }),
+            el("span", { style: "color:var(--alpa-fg)", textContent: `TK:${rc.a}` })
           ])
         ]));
       }
     }
+  }
+
+  function openAttendancePdfPrintView(monthKey, classFilter, students) {
+    if (!students.length) {
+      showToast("Belum ada data murid untuk dicetak ke PDF.");
+      return;
+    }
+    const [yr, mo] = monthKey.split("-").map((n) => parseInt(n, 10));
+    const daysInMonth = new Date(yr, mo, 0).getDate();
+    const monthLabel = formatDisplayMonth(monthKey);
+    const schoolName = (state.profile.schoolName || "UPT SD Negeri 029 Bentenna").toUpperCase();
+    const schoolCity = (state.profile.schoolCity || "").trim() || "Baebunta";
+    const semester = (state.profile.semester || "GANJIL").toUpperCase();
+    const academicYear = state.profile.academicYear || "2026/2027";
+    const sundaySet = new Set();
+    for (let d = 1; d <= daysInMonth; d++) {
+      if (new Date(yr, mo - 1, d).getDay() === 0) sundaySet.add(d);
+    }
+    const mRecs = getRecordsForMonth(monthKey);
+
+    const groups = classFilter === "Semua"
+      ? Array.from(students.reduce((map, s) => {
+          const k = s.className || "Tanpa Kelas";
+          if (!map.has(k)) map.set(k, []);
+          map.get(k).push(s);
+          return map;
+        }, new Map()).entries()).sort((a, b) => a[0].localeCompare(b[0]))
+      : [[classFilter, students]];
+
+    const win = window.open("", "_blank");
+    if (!win) {
+      showToast("Izinkan pop-up browser untuk membuka & menyimpan PDF.");
+      return;
+    }
+    const doc = win.document;
+    doc.title = `Presensi_${classFilter === "Semua" ? "Semua_Kelas" : classFilter}_${monthKey}`;
+    const style = doc.createElement("style");
+    style.textContent = [
+      "@page { size: A4 landscape; margin: 10mm; }",
+      "* { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }",
+      "body { font-family: Arial, Helvetica, sans-serif; color: #000; margin: 0; padding: 0; background: #fff; }",
+      ".page { page-break-after: always; padding: 2mm 0; }",
+      ".page:last-child { page-break-after: auto; }",
+      ".title { text-align: center; font-weight: bold; font-size: 12px; line-height: 1.35; }",
+      ".kelas { font-weight: bold; font-size: 10.5px; margin: 8px 0 4px 0; }",
+      "table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 8px; }",
+      "th, td { border: 1px solid #000; padding: 2px 2px; text-align: center; height: 15px; overflow: hidden; white-space: nowrap; }",
+      "th { font-weight: bold; }",
+      "th.sun-hdr { background: #E53935 !important; color: #fff !important; }",
+      "td.sun-col { background: #FECACA !important; }",
+      "td.left { text-align: left; padding-left: 4px; text-overflow: ellipsis; }",
+      ".sig-wrap { display: flex; justify-content: space-between; margin-top: 18px; padding: 0 70px; font-size: 10px; }",
+      ".sig-box { min-width: 190px; }",
+      ".sig-space { height: 48px; }",
+      ".sig-name { font-weight: bold; border-bottom: 1px dotted #000; min-height: 14px; padding-bottom: 2px; }",
+      ".print-bar { padding: 10px; background: #0E6B58; color: #fff; display: flex; justify-content: space-between; align-items: center; font-size: 13px; }",
+      ".print-bar button { padding: 8px 16px; border: 0; border-radius: 8px; background: #fff; color: #0E6B58; font-weight: bold; cursor: pointer; }",
+      "@media print { .print-bar { display: none !important; } }"
+    ].join("\n");
+    doc.head.appendChild(style);
+
+    function dEl(tag, attrs, kids) {
+      const node = doc.createElement(tag);
+      if (attrs) {
+        for (const [k, v] of Object.entries(attrs)) {
+          if (k === "textContent") node.textContent = v;
+          else if (k === "className") node.className = v;
+          else node.setAttribute(k, v);
+        }
+      }
+      if (kids) kids.forEach((c) => c && node.appendChild(c));
+      return node;
+    }
+
+    const printBar = dEl("div", { className: "print-bar" }, [
+      dEl("span", { textContent: "Pratinjau Presensi Murid — Pilih 'Save as PDF' / 'Simpan sebagai PDF'" }),
+      dEl("button", { type: "button", textContent: "Cetak / Simpan PDF" })
+    ]);
+    printBar.querySelector("button").addEventListener("click", () => win.print());
+    doc.body.appendChild(printBar);
+
+    const isCurrentMonth = monthKey === currentMonthKey();
+    const sigDateStr = isCurrentMonth
+      ? formatDisplayDate(todayDateKey()).replace(/^[^,]+,\s*/, "")
+      : `${daysInMonth} ${monthLabel}`;
+
+    for (const [clsName, clsStudents] of groups) {
+      const sorted = [...clsStudents].sort((a, b) => a.fullName.localeCompare(b.fullName));
+      const page = dEl("div", { className: "page" });
+      page.appendChild(dEl("div", { className: "title" }, [
+        dEl("div", { textContent: "PRESENSI MURID" }),
+        dEl("div", { textContent: schoolName }),
+        dEl("div", { textContent: `SEMESTER ${semester} TAHUN PELAJARAN ${academicYear}` })
+      ]));
+      const cleanCls = clsName.replace(/^Kelas\s+/i, "").trim() || clsName;
+      page.appendChild(dEl("div", { className: "kelas", textContent: `KELAS : ${cleanCls}` }));
+
+      const table = dEl("table");
+      const cg = dEl("colgroup");
+      cg.appendChild(dEl("col", { style: "width:26px;" }));
+      cg.appendChild(dEl("col", { style: "width:104px;" }));
+      cg.appendChild(dEl("col", { style: "width:168px;" }));
+      cg.appendChild(dEl("col", { style: "width:24px;" }));
+      for (let d = 1; d <= daysInMonth; d++) cg.appendChild(dEl("col"));
+      for (let k = 0; k < 4; k++) cg.appendChild(dEl("col", { style: "width:22px;" }));
+      table.appendChild(cg);
+
+      const thead = dEl("thead");
+      const r1 = dEl("tr", {}, [
+        dEl("th", { colspan: "2", textContent: "NOMOR" }),
+        dEl("th", { rowspan: "3", textContent: "NAMA SISWA" }),
+        dEl("th", { rowspan: "3", textContent: "L/P" }),
+        dEl("th", { colspan: String(daysInMonth), textContent: `Bulan ${monthLabel}` }),
+        dEl("th", { colspan: "4", textContent: "Keterangan" })
+      ]);
+      const r2 = dEl("tr", {}, [
+        dEl("th", { rowspan: "2", textContent: "URUT" }),
+        dEl("th", { rowspan: "2", textContent: "NISN / NIS" }),
+        dEl("th", { colspan: String(daysInMonth), textContent: "Tanggal" }),
+        dEl("th", { rowspan: "2", textContent: "H" }),
+        dEl("th", { rowspan: "2", textContent: "S" }),
+        dEl("th", { rowspan: "2", textContent: "I" }),
+        dEl("th", { rowspan: "2", textContent: "TK" })
+      ]);
+      const r3 = dEl("tr");
+      for (let d = 1; d <= daysInMonth; d++) {
+        r3.appendChild(dEl("th", sundaySet.has(d) ? { className: "sun-hdr", textContent: String(d) } : { textContent: String(d) }));
+      }
+      thead.appendChild(r1);
+      thead.appendChild(r2);
+      thead.appendChild(r3);
+      table.appendChild(thead);
+
+      const tbody = dEl("tbody");
+      sorted.forEach((s, idx) => {
+        const recs = mRecs.filter((r) => r.studentId === s.id);
+        const byDay = {};
+        let h = 0, sk = 0, iz = 0, tk = 0;
+        for (const r of recs) {
+          const day = parseInt((r.dateKey || "").slice(-2), 10);
+          if (!Number.isNaN(day)) byDay[day] = r.status;
+          if (r.status === "HADIR" || r.status === "TERLAMBAT") h++;
+          else if (r.status === "SAKIT") sk++;
+          else if (r.status === "IZIN") iz++;
+          else if (r.status === "ALPA") tk++;
+        }
+        const tr = dEl("tr", {}, [
+          dEl("td", { textContent: String(idx + 1) }),
+          dEl("td", { className: "left", textContent: s.nis ? `${s.nisn} / ${s.nis}` : `${s.nisn} / ` }),
+          dEl("td", { className: "left", textContent: (s.fullName || "").toUpperCase() }),
+          dEl("td", { textContent: s.gender === "P" ? "P" : "L" })
+        ]);
+        for (let d = 1; d <= daysInMonth; d++) {
+          const st = byDay[d];
+          const sym = (st === "HADIR" || st === "TERLAMBAT") ? "✓"
+            : st === "SAKIT" ? "S"
+            : st === "IZIN" ? "I"
+            : st === "ALPA" ? "TK"
+            : "";
+          tr.appendChild(dEl("td", sundaySet.has(d) ? { className: "sun-col", textContent: sym } : { textContent: sym }));
+        }
+        tr.appendChild(dEl("td", { textContent: String(h) }));
+        tr.appendChild(dEl("td", { textContent: String(sk) }));
+        tr.appendChild(dEl("td", { textContent: String(iz) }));
+        tr.appendChild(dEl("td", { textContent: String(tk) }));
+        tbody.appendChild(tr);
+      });
+      table.appendChild(tbody);
+      page.appendChild(table);
+
+      page.appendChild(dEl("div", { className: "sig-wrap" }, [
+        dEl("div", { className: "sig-box" }, [
+          dEl("div", { textContent: "Mengetahui," }),
+          dEl("div", { textContent: "Kepala Sekolah," }),
+          dEl("div", { className: "sig-space" }),
+          dEl("div", { className: "sig-name", textContent: state.profile.principalName || "" }),
+          dEl("div", { textContent: state.profile.principalNip ? `NIP. ${state.profile.principalNip}` : "NIP." })
+        ]),
+        dEl("div", { className: "sig-box" }, [
+          dEl("div", { textContent: `${schoolCity}, ${sigDateStr}` }),
+          dEl("div", { textContent: "Guru / Wali Kelas," }),
+          dEl("div", { className: "sig-space" }),
+          dEl("div", { className: "sig-name", textContent: state.profile.teacherName || "" }),
+          dEl("div", { textContent: state.profile.teacherNip ? `NIP. ${state.profile.teacherNip}` : "NIP." })
+        ])
+      ]));
+      doc.body.appendChild(page);
+    }
+    setTimeout(() => win.print(), 250);
   }
 
   function exportDailyCsv(students, recMap) {

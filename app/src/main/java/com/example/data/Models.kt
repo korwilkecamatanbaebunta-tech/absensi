@@ -11,7 +11,7 @@ enum class AttendanceStatus(val label: String, val shortLabel: String) {
     TERLAMBAT("Terlambat", "T"),
     IZIN("Izin", "I"),
     SAKIT("Sakit", "S"),
-    ALPA("Alpa", "A");
+    ALPA("Tanpa Keterangan", "TK");
 
     companion object {
         fun fromRaw(raw: String?): AttendanceStatus =
@@ -50,6 +50,10 @@ data class TeacherProfile(
     val schoolName: String = DEFAULT_SCHOOL_NAME,
     val principalName: String = "",
     val principalNip: String = "",
+    val teacherNip: String = "",
+    val schoolCity: String = DEFAULT_SCHOOL_CITY,
+    val semester: String = DEFAULT_SEMESTER,
+    val academicYear: String = DEFAULT_ACADEMIC_YEAR,
     val homeroomClass: String = "Semua Kelas",
     val arrivalCutoff: String = "07:30",
     val departureStart: String = "12:00",
@@ -59,6 +63,9 @@ data class TeacherProfile(
 ) {
     companion object {
         const val DEFAULT_SCHOOL_NAME = "UPT SD Negeri 029 Bentenna"
+        const val DEFAULT_SCHOOL_CITY = "Baebunta"
+        const val DEFAULT_SEMESTER = "GANJIL"
+        const val DEFAULT_ACADEMIC_YEAR = "2026/2027"
     }
 }
 

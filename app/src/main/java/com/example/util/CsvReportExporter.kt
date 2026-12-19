@@ -37,7 +37,7 @@ object CsvReportExporter {
         lines.add("Total Murid : ${summary.totalStudents}")
         lines.add("Hadir       : ${summary.hadirCount} | Terlambat: ${summary.terlambatCount}")
         lines.add("Pulang      : ${summary.pulangCount}")
-        lines.add("Izin        : ${summary.izinCount} | Sakit: ${summary.sakitCount} | Alpa: ${summary.alpaCount}")
+        lines.add("Sakit       : ${summary.sakitCount} | Izin: ${summary.izinCount} | TK: ${summary.alpaCount}")
         lines.add("Belum Absen : ${summary.belumAbsenCount}")
         lines.add("────────────────────")
         students.forEachIndexed { idx, student ->
@@ -66,7 +66,7 @@ object CsvReportExporter {
         recaps.forEachIndexed { idx, recap ->
             lines.add(
                 "${idx + 1}. ${recap.student.fullName} (${recap.student.className}) — " +
-                    "H:${recap.hadir} T:${recap.terlambat} I:${recap.izin} S:${recap.sakit} A:${recap.alpa} (${recap.percentage}%)"
+                    "H:${recap.hadir} T:${recap.terlambat} S:${recap.sakit} I:${recap.izin} TK:${recap.alpa} (${recap.percentage}%)"
             )
         }
         return lines.joinToString("\n")
@@ -124,7 +124,7 @@ object CsvReportExporter {
         sb.appendLine("Rekap Kehadiran Bulanan - $schoolName")
         sb.appendLine("Bulan,${escapeCsv(DateTimeHelper.formatDisplayMonth(monthKey))}")
         sb.appendLine()
-        sb.appendLine("No,NISN,Nama Murid,Kelas,Hadir (H),Terlambat (T),Izin (I),Sakit (S),Alpa (A),Total Hari Tercatat,Persentase Kehadiran")
+        sb.appendLine("No,NISN,Nama Murid,Kelas,Hadir (H),Terlambat (T),Sakit (S),Izin (I),Tanpa Keterangan (TK),Total Hari Tercatat,Persentase Kehadiran")
         recaps.forEachIndexed { idx, r ->
             sb.appendLine(
                 listOf(
@@ -134,8 +134,8 @@ object CsvReportExporter {
                     escapeCsv(r.student.className),
                     r.hadir.toString(),
                     r.terlambat.toString(),
-                    r.izin.toString(),
                     r.sakit.toString(),
+                    r.izin.toString(),
                     r.alpa.toString(),
                     r.totalDaysRecorded.toString(),
                     "${r.percentage}%"

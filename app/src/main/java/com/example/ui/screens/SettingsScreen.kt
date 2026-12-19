@@ -29,6 +29,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -77,6 +78,10 @@ fun SettingsScreen(
     var homeroomClass by remember(profile) { mutableStateOf(profile.homeroomClass) }
     var principalName by remember(profile) { mutableStateOf(profile.principalName) }
     var principalNip by remember(profile) { mutableStateOf(profile.principalNip) }
+    var teacherNip by remember(profile) { mutableStateOf(profile.teacherNip) }
+    var schoolCity by remember(profile) { mutableStateOf(profile.schoolCity.ifBlank { TeacherProfile.DEFAULT_SCHOOL_CITY }) }
+    var semester by remember(profile) { mutableStateOf(profile.semester.ifBlank { TeacherProfile.DEFAULT_SEMESTER }.uppercase()) }
+    var academicYear by remember(profile) { mutableStateOf(profile.academicYear.ifBlank { TeacherProfile.DEFAULT_ACADEMIC_YEAR }) }
     var arrivalCutoff by remember(profile) { mutableStateOf(profile.arrivalCutoff) }
     var departureStart by remember(profile) { mutableStateOf(profile.departureStart) }
     var autoOpenWhatsApp by remember(profile) { mutableStateOf(profile.autoOpenWhatsApp) }
@@ -155,6 +160,59 @@ fun SettingsScreen(
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = teacherNip,
+                        onValueChange = { teacherNip = it },
+                        label = { Text("NIP Guru / Wali Kelas (Opsional)") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("settings_teacher_nip_input")
+                    )
+                    Text(
+                        text = "Semester Berjalan (untuk Laporan PDF)",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf("GANJIL", "GENAP").forEach { option ->
+                            FilterChip(
+                                selected = semester == option,
+                                onClick = { semester = option },
+                                label = { Text("Semester $option") },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("settings_semester_${option.lowercase()}")
+                            )
+                        }
+                    }
+                    OutlinedTextField(
+                        value = academicYear,
+                        onValueChange = { academicYear = it.take(20) },
+                        label = { Text("Tahun Pelajaran") },
+                        placeholder = { Text("Contoh: 2026/2027") },
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = MonoFontFamily),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("settings_academic_year_input")
+                    )
+                    OutlinedTextField(
+                        value = schoolCity,
+                        onValueChange = { schoolCity = it.take(60) },
+                        label = { Text("Kota / Kecamatan (Tanda Tangan PDF)") },
+                        placeholder = { Text("Contoh: Baebunta") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("settings_school_city_input")
                     )
                     OutlinedTextField(
                         value = principalName,
@@ -299,6 +357,10 @@ fun SettingsScreen(
                                     homeroomClass = homeroomClass.trim(),
                                     principalName = principalName.trim(),
                                     principalNip = principalNip.trim(),
+                                    teacherNip = teacherNip.trim(),
+                                    schoolCity = schoolCity.trim().ifBlank { TeacherProfile.DEFAULT_SCHOOL_CITY },
+                                    semester = semester.trim().uppercase().ifBlank { TeacherProfile.DEFAULT_SEMESTER },
+                                    academicYear = academicYear.trim().ifBlank { TeacherProfile.DEFAULT_ACADEMIC_YEAR },
                                     arrivalCutoff = arrivalCutoff.trim(),
                                     departureStart = departureStart.trim(),
                                     autoOpenWhatsApp = autoOpenWhatsApp

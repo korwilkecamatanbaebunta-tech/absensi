@@ -34,15 +34,26 @@ object WhatsAppHelper {
         val statusText = when (status) {
             AttendanceStatus.HADIR -> "Hadir (Tepat Waktu)"
             AttendanceStatus.TERLAMBAT -> "Hadir (Terlambat)"
-            AttendanceStatus.IZIN -> "Izin"
-            AttendanceStatus.SAKIT -> "Sakit"
-            AttendanceStatus.ALPA -> "Belum Hadir / Alpa"
+            AttendanceStatus.IZIN -> "Izin (I)"
+            AttendanceStatus.SAKIT -> "Sakit (S)"
+            AttendanceStatus.ALPA -> "Tanpa Keterangan (TK)"
         }
         val greeting = DateTimeHelper.greetingByHour()
         val displayDate = DateTimeHelper.formatDisplayDate(dateKey)
         val displayTime = if (timeHHmmss.isNotBlank()) "${DateTimeHelper.formatShortTime(timeHHmmss)} WITA" else "-"
         val noteLine = if (notes.isNotBlank()) "\nKet.   : $notes" else ""
         val teacherSign = signatureOf(teacherName)
+
+        val detailLines = when (status) {
+            AttendanceStatus.HADIR, AttendanceStatus.TERLAMBAT ->
+                "Status : *$statusText*\nJam    : $displayTime$noteLine"
+            AttendanceStatus.SAKIT ->
+                "Status : *$statusText*$noteLine\n\nSemoga ananda lekas sembuh."
+            AttendanceStatus.IZIN ->
+                "Status : *$statusText*$noteLine\n\nTerima kasih atas pemberitahuannya."
+            AttendanceStatus.ALPA ->
+                "Status : *$statusText*$noteLine\n\nMohon konfirmasi kehadiran ananda hari ini."
+        }
 
         return """
             *$schoolName*
@@ -51,8 +62,7 @@ object WhatsAppHelper {
             Info kehadiran ananda:
             Nama   : *$studentName* ($className)
             Tgl    : $displayDate
-            Status : *$statusText*
-            Jam    : $displayTime$noteLine
+            $detailLines
 
             Salam hangat,
             *$teacherSign*

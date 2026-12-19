@@ -45,6 +45,27 @@ object DateTimeHelper {
         return SimpleDateFormat("MMMM yyyy", localeId).format(date)
     }
 
+    fun daysInMonth(monthKey: String): Int {
+        val date = try {
+            SimpleDateFormat("yyyy-MM", Locale.US).apply { isLenient = false }.parse(monthKey)
+        } catch (_: Exception) {
+            null
+        } ?: return 31
+        val cal = Calendar.getInstance()
+        cal.time = date
+        return cal.getActualMaximum(Calendar.DAY_OF_MONTH)
+    }
+
+    fun formatIndonesianLongDate(dateKey: String): String {
+        val date = parseDateKey(dateKey) ?: return dateKey
+        return SimpleDateFormat("d MMMM yyyy", localeId).format(date)
+    }
+
+    fun lastDayDateKeyOfMonth(monthKey: String): String {
+        val maxDay = daysInMonth(monthKey)
+        return "$monthKey-${maxDay.toString().padStart(2, '0')}"
+    }
+
     fun shiftDateKey(dateKey: String, deltaDays: Int): String {
         val cal = Calendar.getInstance()
         cal.time = parseDateKey(dateKey) ?: Date()

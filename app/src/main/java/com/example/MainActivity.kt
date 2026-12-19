@@ -335,6 +335,9 @@ private fun AuthenticatedAppShell(
                             onManualStudentPick = { student ->
                                 viewModel.recordAttendanceForStudent(student, scanMode)
                             },
+                            onManualStatusPick = { student, status ->
+                                viewModel.recordManualAbsenceStatus(student, status)
+                            },
                             onDismissOutcome = viewModel::dismissScanOutcome,
                             onClearError = viewModel::clearScanError,
                             onMarkWaSent = viewModel::markWhatsAppSent,

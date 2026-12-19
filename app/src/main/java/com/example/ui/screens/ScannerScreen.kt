@@ -92,6 +92,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.R
+import com.example.data.AttendanceStatus
 import com.example.data.DateTimeHelper
 import com.example.data.ScanMode
 import com.example.data.ScanOutcome
@@ -102,6 +103,12 @@ import com.example.ui.components.ErrorBanner
 import com.example.ui.theme.EmeraldDarkPrimary
 import com.example.ui.theme.GoldTertiary
 import com.example.ui.theme.MonoFontFamily
+import com.example.ui.theme.StatusAlpaBg
+import com.example.ui.theme.StatusAlpaFg
+import com.example.ui.theme.StatusIzinBg
+import com.example.ui.theme.StatusIzinFg
+import com.example.ui.theme.StatusSakitBg
+import com.example.ui.theme.StatusSakitFg
 import com.example.ui.theme.WhatsAppGreen
 import com.example.util.SoundHapticHelper
 import com.example.util.WhatsAppHelper
@@ -124,6 +131,7 @@ fun ScannerScreen(
     onToggleAutoWa: (Boolean) -> Unit,
     onQrDetected: (String) -> Unit,
     onManualStudentPick: (Student) -> Unit,
+    onManualStatusPick: (Student, AttendanceStatus) -> Unit = { _, _ -> },
     onDismissOutcome: () -> Unit,
     onClearError: () -> Unit,
     onMarkWaSent: (String, ScanMode) -> Unit,
@@ -456,6 +464,10 @@ fun ScannerScreen(
                     showManualSheet = false
                     onManualStudentPick(student)
                 },
+                onPickStatus = { student, status ->
+                    showManualSheet = false
+                    onManualStatusPick(student, status)
+                },
                 onClose = { showManualSheet = false }
             )
         }
@@ -756,7 +768,13 @@ private fun ScanOutcomeSheetContent(
             Icon(Icons.Rounded.Chat, contentDescription = null, modifier = Modifier.size(20.dp))
             Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = if (outcome.mode == ScanMode.CHECK_OUT) "Kirim Laporan Pulang via WA" else "Kirim Laporan Datang via WA",
+                text = when {
+                    outcome.record.statusEnum() == AttendanceStatus.SAKIT -> "Kirim Info Sakit via WA"
+                    outcome.record.statusEnum() == AttendanceStatus.IZIN -> "Kirim Info Izin via WA"
+                    outcome.record.statusEnum() == AttendanceStatus.ALPA -> "Kirim Info TK via WA"
+                    outcome.mode == ScanMode.CHECK_OUT -> "Kirim Laporan Pulang via WA"
+                    else -> "Kirim Laporan Datang via WA"
+                },
                 fontWeight = FontWeight.SemiBold
             )
         }
@@ -780,6 +798,7 @@ private fun ManualLookupSheetContent(
     students: List<Student>,
     scanMode: ScanMode,
     onPickStudent: (Student) -> Unit,
+    onPickStatus: (Student, AttendanceStatus) -> Unit,
     onClose: () -> Unit
 ) {
     var query by remember { mutableStateOf("") }
@@ -815,6 +834,12 @@ private fun ManualLookupSheetContent(
             }
         }
 
+        Text(
+            text = "Ketuk nama murid untuk catat ${scanMode.shortLabel}, atau pilih Sakit / Izin / TK (langsung kirim WA).",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
@@ -822,7 +847,9 @@ private fun ManualLookupSheetContent(
             leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
             singleLine = true,
             shape = RoundedCornerShape(14.dp),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("manual_lookup_search_input")
         )
 
         if (filtered.isEmpty()) {
@@ -832,58 +859,130 @@ private fun ManualLookupSheetContent(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(340.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                    .height(360.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
                 contentPadding = PaddingValues(bottom = 18.dp)
             ) {
                 items(filtered, key = { it.id }) { student ->
                     Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onPickStudent(student) },
-                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                     ) {
-                        Row(
-                            modifier = Modifier.padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Box(
+                            Row(
                                 modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.primary),
-                                contentAlignment = Alignment.Center
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { onPickStudent(student) }
+                                    .padding(4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.primary),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        student.fullName.take(1).uppercase(),
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        student.fullName,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        "${student.className} • NISN ${student.nisn}",
+                                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = MonoFontFamily),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                                 Text(
-                                    student.fullName.take(1).uppercase(),
-                                    color = Color.White,
-                                    fontWeight = FontWeight.Bold
+                                    text = DateTimeHelper.currentTimeHHmm(),
+                                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = MonoFontFamily),
+                                    color = MaterialTheme.colorScheme.primary
                                 )
                             }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    student.fullName,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                QuickStatusActionButton(
+                                    label = "Sakit (S)",
+                                    fgColor = StatusSakitFg,
+                                    bgColor = StatusSakitBg,
+                                    onClick = { onPickStatus(student, AttendanceStatus.SAKIT) },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("manual_sakit_${student.id}")
                                 )
-                                Text(
-                                    "${student.className} • NISN ${student.nisn}",
-                                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = MonoFontFamily),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                QuickStatusActionButton(
+                                    label = "Izin (I)",
+                                    fgColor = StatusIzinFg,
+                                    bgColor = StatusIzinBg,
+                                    onClick = { onPickStatus(student, AttendanceStatus.IZIN) },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("manual_izin_${student.id}")
+                                )
+                                QuickStatusActionButton(
+                                    label = "TK",
+                                    fgColor = StatusAlpaFg,
+                                    bgColor = StatusAlpaBg,
+                                    onClick = { onPickStatus(student, AttendanceStatus.ALPA) },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("manual_tk_${student.id}")
                                 )
                             }
-                            Text(
-                                text = DateTimeHelper.currentTimeHHmm(),
-                                style = MaterialTheme.typography.labelMedium.copy(fontFamily = MonoFontFamily),
-                                color = MaterialTheme.colorScheme.primary
-                            )
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun QuickStatusActionButton(
+    label: String,
+    fgColor: Color,
+    bgColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier
+            .height(48.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(12.dp),
+        color = bgColor,
+        border = BorderStroke(1.dp, fgColor.copy(alpha = 0.25f))
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                color = fgColor,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false
+            )
         }
     }
 }

@@ -194,7 +194,9 @@ class AttendanceViewModel(
     }
 
     fun shiftSelectedDate(deltaDays: Int) {
-        _selectedDateKey.value = DateTimeHelper.shiftDateKey(_selectedDateKey.value, deltaDays)
+        val nextDate = DateTimeHelper.shiftDateKey(_selectedDateKey.value, deltaDays)
+        _selectedDateKey.value = nextDate
+        _selectedMonthKey.value = nextDate.take(7)
     }
 
     fun shiftSelectedMonth(deltaMonths: Int) {
@@ -250,6 +252,42 @@ class AttendanceViewModel(
                 _events.emit(AppEvent.ScanCompleted(outcome))
             }.onFailure { err ->
                 _scanErrorMessage.value = err.message ?: "Gagal menyimpan kehadiran ke cloud."
+            }
+        }
+    }
+
+    fun recordManualAbsenceStatus(student: Student, status: AttendanceStatus) {
+        if (_isSaving.value) return
+        _isSaving.value = true
+        _scanErrorMessage.value = null
+        val today = DateTimeHelper.todayDateKey()
+        viewModelScope.launch {
+            val result = repository.saveManualAttendance(
+                student = student,
+                dateKey = today,
+                status = status,
+                notes = ""
+            )
+            _isSaving.value = false
+            result.onSuccess { record ->
+                val statusMsg = when (status) {
+                    AttendanceStatus.SAKIT -> "Tercatat Sakit (S) hari ini."
+                    AttendanceStatus.IZIN -> "Tercatat Izin (I) hari ini."
+                    AttendanceStatus.ALPA -> "Tercatat Tanpa Keterangan (TK) hari ini."
+                    else -> "Status tercatat: ${status.label}."
+                }
+                val outcome = ScanOutcome(
+                    student = student,
+                    record = record,
+                    mode = ScanMode.CHECK_IN,
+                    alreadyRecorded = false,
+                    statusMessage = statusMsg,
+                    shouldAutoOpenWhatsApp = true
+                )
+                _lastScanOutcome.value = outcome
+                _events.emit(AppEvent.ScanCompleted(outcome))
+            }.onFailure { err ->
+                _scanErrorMessage.value = err.message ?: "Gagal menyimpan status ${status.label}."
             }
         }
     }

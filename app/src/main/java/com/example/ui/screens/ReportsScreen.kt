@@ -27,6 +27,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Chat
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -86,6 +87,7 @@ import com.example.ui.theme.StatusTerlambatFg
 import com.example.ui.theme.WhatsAppContainer
 import com.example.ui.theme.WhatsAppGreen
 import com.example.util.CsvReportExporter
+import com.example.util.PdfReportExporter
 import com.example.util.WhatsAppHelper
 
 @Composable
@@ -231,14 +233,37 @@ fun ReportsScreen(
                                 MiniCountChip("Telat", dailySummary.terlambatCount, StatusTerlambatFg, StatusTerlambatBg)
                                 MiniCountChip("Izin", dailySummary.izinCount, StatusIzinFg, StatusIzinBg)
                                 MiniCountChip("Sakit", dailySummary.sakitCount, StatusSakitFg, StatusSakitBg)
-                                MiniCountChip("Alpa", dailySummary.alpaCount, StatusAlpaFg, StatusAlpaBg)
+                                MiniCountChip("TK", dailySummary.alpaCount, StatusAlpaFg, StatusAlpaBg)
+                            }
+
+                            Button(
+                                onClick = {
+                                    PdfReportExporter.exportMonthlyAttendancePdf(
+                                        context = context,
+                                        profile = profile,
+                                        monthKey = selectedDateKey.take(7),
+                                        classFilter = classFilter,
+                                        students = filteredStudents,
+                                        monthRecords = monthlyRecords
+                                    )
+                                },
+                                enabled = filteredStudents.isNotEmpty(),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .testTag("export_daily_pdf_button")
+                            ) {
+                                Icon(Icons.Rounded.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Unduh Laporan PDF", maxLines = 1, softWrap = false)
                             }
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Button(
+                                OutlinedButton(
                                     onClick = {
                                         CsvReportExporter.exportDailyCsv(
                                             context = context,
@@ -336,6 +361,16 @@ fun ReportsScreen(
                 item {
                     MonthlyOverviewCard(
                         recaps = monthlyRecaps,
+                        onExportPdf = {
+                            PdfReportExporter.exportMonthlyAttendancePdf(
+                                context = context,
+                                profile = profile,
+                                monthKey = selectedMonthKey,
+                                classFilter = classFilter,
+                                students = filteredStudents,
+                                monthRecords = monthlyRecords
+                            )
+                        },
                         onExportCsv = {
                             CsvReportExporter.exportMonthlyCsv(
                                 context = context,
@@ -391,9 +426,27 @@ fun ReportsScreen(
                     }
                 }
             } else null,
-            onSave = { status, notes ->
+            onSave = { status, notes, sendWa ->
                 onSaveManualStatus(editing, selectedDateKey, status, notes) {
                     manualEditStudent = null
+                    if (sendWa) {
+                        val msg = WhatsAppHelper.buildArrivalMessage(
+                            schoolName = profile.schoolName,
+                            studentName = editing.fullName,
+                            nisn = editing.nisn,
+                            className = editing.className,
+                            parentName = editing.parentName.ifBlank { "Orang Tua/Wali" },
+                            dateKey = selectedDateKey,
+                            timeHHmmss = if (status == AttendanceStatus.HADIR || status == AttendanceStatus.TERLAMBAT) {
+                                existingRecord?.checkInTime?.ifBlank { DateTimeHelper.currentTimeHHmmss() }
+                                    ?: DateTimeHelper.currentTimeHHmmss()
+                            } else "",
+                            status = status,
+                            notes = notes,
+                            teacherName = profile.teacherName
+                        )
+                        WhatsAppHelper.openWhatsApp(context, editing.parentPhone, msg)
+                    }
                 }
             }
         )
@@ -555,6 +608,7 @@ private fun DailyStudentReportRow(
 @Composable
 private fun MonthlyOverviewCard(
     recaps: List<MonthlyStudentRecap>,
+    onExportPdf: () -> Unit,
     onExportCsv: () -> Unit,
     onShareText: () -> Unit
 ) {
@@ -622,18 +676,32 @@ private fun MonthlyOverviewCard(
                         color = StatusHadirFg
                     )
                     Text(
-                        text = "Izin: $totalI  •  Sakit: $totalS  •  Alpa: $totalA",
+                        text = "Sakit: $totalS  •  Izin: $totalI  •  TK: $totalA",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
 
+            Button(
+                onClick = onExportPdf,
+                enabled = recaps.isNotEmpty(),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .testTag("export_monthly_pdf_button")
+            ) {
+                Icon(Icons.Rounded.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("Unduh Laporan PDF (Format Resmi)", maxLines = 1, softWrap = false)
+            }
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Button(
+                OutlinedButton(
                     onClick = onExportCsv,
                     enabled = recaps.isNotEmpty(),
                     shape = RoundedCornerShape(12.dp),
@@ -705,9 +773,9 @@ private fun MonthlyRecapRow(recap: MonthlyStudentRecap) {
             ) {
                 Text("H: ${recap.hadir}", style = MaterialTheme.typography.labelMedium.copy(fontFamily = MonoFontFamily), color = StatusHadirFg)
                 Text("T: ${recap.terlambat}", style = MaterialTheme.typography.labelMedium.copy(fontFamily = MonoFontFamily), color = StatusTerlambatFg)
-                Text("I: ${recap.izin}", style = MaterialTheme.typography.labelMedium.copy(fontFamily = MonoFontFamily), color = StatusIzinFg)
                 Text("S: ${recap.sakit}", style = MaterialTheme.typography.labelMedium.copy(fontFamily = MonoFontFamily), color = StatusSakitFg)
-                Text("A: ${recap.alpa}", style = MaterialTheme.typography.labelMedium.copy(fontFamily = MonoFontFamily), color = StatusAlpaFg)
+                Text("I: ${recap.izin}", style = MaterialTheme.typography.labelMedium.copy(fontFamily = MonoFontFamily), color = StatusIzinFg)
+                Text("TK: ${recap.alpa}", style = MaterialTheme.typography.labelMedium.copy(fontFamily = MonoFontFamily), color = StatusAlpaFg)
             }
         }
     }
@@ -722,7 +790,7 @@ private fun ManualStatusDialog(
     initialNotes: String,
     onDismiss: () -> Unit,
     onDelete: (() -> Unit)? = null,
-    onSave: (AttendanceStatus, String) -> Unit
+    onSave: (AttendanceStatus, String, Boolean) -> Unit
 ) {
     var status by remember { mutableStateOf(initialStatus) }
     var notes by remember { mutableStateOf(initialNotes) }
@@ -751,7 +819,13 @@ private fun ManualStatusDialog(
                         FilterChip(
                             selected = status == item,
                             onClick = { status = item },
-                            label = { Text(item.label, maxLines = 1, softWrap = false) }
+                            label = {
+                                Text(
+                                    if (item == AttendanceStatus.ALPA) "TK (Tanpa Ket.)" else item.label,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
                         )
                     }
                 }
@@ -764,6 +838,22 @@ private fun ManualStatusDialog(
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
+                Button(
+                    onClick = { onSave(status, notes, true) },
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                        containerColor = WhatsAppGreen,
+                        contentColor = Color.White
+                    ),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("save_and_send_wa_button")
+                ) {
+                    Icon(Icons.Rounded.Chat, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Simpan & Kirim WA")
+                }
                 if (hasExistingRecord && onDelete != null) {
                     TextButton(
                         onClick = onDelete,
@@ -778,8 +868,8 @@ private fun ManualStatusDialog(
             }
         },
         confirmButton = {
-            Button(onClick = { onSave(status, notes) }) {
-                Text("Simpan Status")
+            Button(onClick = { onSave(status, notes, false) }) {
+                Text("Simpan")
             }
         },
         dismissButton = {

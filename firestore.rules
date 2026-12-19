@@ -53,6 +53,10 @@ service cloud.firestore {
         data.schoolName is string && data.schoolName.size() >= 1 && data.schoolName.size() <= 120 &&
         (!('principalName' in data) || (data.principalName is string && data.principalName.size() <= 100)) &&
         (!('principalNip' in data) || (data.principalNip is string && data.principalNip.size() <= 40)) &&
+        (!('teacherNip' in data) || (data.teacherNip is string && data.teacherNip.size() <= 40)) &&
+        (!('schoolCity' in data) || (data.schoolCity is string && data.schoolCity.size() <= 60)) &&
+        (!('semester' in data) || (data.semester is string && data.semester.size() <= 20)) &&
+        (!('academicYear' in data) || (data.academicYear is string && data.academicYear.size() <= 20)) &&
         (!('homeroomClass' in data) || (data.homeroomClass is string && data.homeroomClass.size() <= 30)) &&
         isValidTimeHHmm(data.arrivalCutoff) &&
         isValidTimeHHmm(data.departureStart) &&
@@ -112,7 +116,8 @@ service cloud.firestore {
         ]) &&
         incoming().keys().hasOnly([
           'userId', 'teacherName', 'teacherEmail', 'schoolName',
-          'principalName', 'principalNip', 'homeroomClass',
+          'principalName', 'principalNip', 'teacherNip', 'schoolCity',
+          'semester', 'academicYear', 'homeroomClass',
           'arrivalCutoff', 'departureStart', 'autoOpenWhatsApp',
           'createdAt', 'updatedAt'
         ]) &&
@@ -125,7 +130,8 @@ service cloud.firestore {
         incoming().createdAt == existing().createdAt &&
         incoming().diff(existing()).affectedKeys().hasOnly([
           'teacherName', 'teacherEmail', 'schoolName',
-          'principalName', 'principalNip', 'homeroomClass',
+          'principalName', 'principalNip', 'teacherNip', 'schoolCity',
+          'semester', 'academicYear', 'homeroomClass',
           'arrivalCutoff', 'departureStart', 'autoOpenWhatsApp',
           'updatedAt'
         ]);
