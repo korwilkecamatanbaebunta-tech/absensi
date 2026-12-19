@@ -31,8 +31,10 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Siapkan cache Gradle
+      - name: Siapkan Gradle 9.3.1 & cache
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.3.1"
 
       - name: Terima lisensi Android SDK
         run: |
@@ -62,8 +64,13 @@ jobs:
 
       - name: Bangun file APK
         run: |
-          chmod +x gradlew
-          ./gradlew :app:assembleDebug --no-daemon --stacktrace
+          if [ -f gradlew ] && [ -f gradle/wrapper/gradle-wrapper.jar ]; then
+            chmod +x gradlew
+            ./gradlew :app:assembleDebug --no-daemon --stacktrace
+          else
+            echo "Menggunakan Gradle bawaan workflow (9.3.1) karena gradlew tidak ada di repositori"
+            gradle :app:assembleDebug --no-daemon --stacktrace
+          fi
 
       - name: Siapkan nama file APK
         run: |
