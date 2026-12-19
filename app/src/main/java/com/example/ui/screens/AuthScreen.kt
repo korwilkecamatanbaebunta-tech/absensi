@@ -159,16 +159,20 @@ fun AuthScreen(
             ) {
                 Surface(
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = Color.White,
                     shadowElevation = 6.dp,
-                    modifier = Modifier.size(72.dp)
+                    border = BorderStroke(2.dp, Color(0x220E6B58)),
+                    modifier = Modifier.size(82.dp)
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Rounded.QrCodeScanner,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(36.dp)
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.padding(10.dp)
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_launcher_art),
+                            contentDescription = "Logo UPT SD Negeri 029 Bentenna",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize()
                         )
                     }
                 }
