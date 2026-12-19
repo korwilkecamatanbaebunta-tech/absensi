@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0E6B58" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Absen Bentenna" />
+  <title>Absen Bentenna — UPT SD Negeri 029 Bentenna</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/assets/icon-192.png" />
+  <link rel="apple-touch-icon" href="/assets/icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="top-header">
+      <div>
+        <div class="greeting" id="greetingText">Selamat Pagi,</div>
+        <h1 class="teacher-title" id="headerTeacherName">Guru SDN 029 Bentenna</h1>
+      </div>
+      <button class="icon-btn" id="openSettingsBtn" title="Pengaturan Sekolah" aria-label="Pengaturan Sekolah">
+        ⚙️
+      </button>
+    </header>
+
+    <!-- BERANDA -->
+    <section id="screen-home" class="screen active">
+      <div class="hero-card">
+        <img src="/assets/hero.jpg" alt="UPT SD Negeri 029 Bentenna" />
+        <div class="hero-overlay">
+          <div class="hero-badge">🏫</div>
+          <div>
+            <div class="hero-school" id="heroSchoolName">UPT SD Negeri 029 Bentenna</div>
+            <div class="hero-date" id="heroTodayDate">Memuat tanggal...</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="progress-row">
+          <div class="ring-wrap">
+            <svg viewBox="0 0 84 84">
+              <circle cx="42" cy="42" r="34" fill="none" stroke="#EDF1ED" stroke-width="9"></circle>
+              <circle id="homeProgressRing" cx="42" cy="42" r="34" fill="none" stroke="#0E6B58" stroke-width="9" stroke-linecap="round" stroke-dasharray="213.6" stroke-dashoffset="213.6"></circle>
+            </svg>
+            <div class="ring-center">
+              <span class="ring-pct" id="homeRatePct">0%</span>
+              <span class="ring-label">Hadir</span>
+            </div>
+          </div>
+          <div>
+            <h2 class="card-title">Presensi Hari Ini</h2>
+            <div class="muted" id="homeRateDesc">0 dari 0 murid tercatat hadir</div>
+            <div class="accent-meta" id="homeHoursMeta">Batas datang 07:30 • Pulang 12:00</div>
+          </div>
+        </div>
+
+        <div class="segment">
+          <button class="seg-btn active" id="homeModeIn" type="button">↘ Scan Datang</button>
+          <button class="seg-btn" id="homeModeOut" type="button">↗ Scan Pulang</button>
+        </div>
+
+        <button class="btn btn-primary btn-full mt-12" id="homeStartScanBtn" type="button">
+          📷 Mulai Scan QR Datang
+        </button>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-tile">
+          <div class="kpi-top"><span class="kpi-dot" style="background:var(--hadir-fg)"></span>Hadir Tepat</div>
+          <div class="kpi-value" id="kpiHadir">0</div>
+        </div>
+        <div class="kpi-tile">
+          <div class="kpi-top"><span class="kpi-dot" style="background:var(--telat-fg)"></span>Terlambat</div>
+          <div class="kpi-value" id="kpiTelat">0</div>
+        </div>
+        <div class="kpi-tile">
+          <div class="kpi-top"><span class="kpi-dot" style="background:var(--pulang-fg)"></span>Sudah Pulang</div>
+          <div class="kpi-value" id="kpiPulang">0</div>
+        </div>
+        <div class="kpi-tile">
+          <div class="kpi-top"><span class="kpi-dot" style="background:var(--izin-fg)"></span>Izin / Sakit</div>
+          <div class="kpi-value" id="kpiIzinSakit">0</div>
+        </div>
+      </div>
+
+      <div class="section-head">
+        <h3 class="section-title">Aktivitas Scan Hari Ini</h3>
+        <span class="muted" id="homeRecordCount">0 catatan</span>
+      </div>
+      <div id="homeFeedList" style="display:flex;flex-direction:column;gap:10px;"></div>
+    </section>
+
+    <!-- SCAN QR -->
+    <section id="screen-scan" class="screen">
+      <div class="scanner-box">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <div>
+            <h2 class="card-title" style="color:#fff;">Pemindai QR Kehadiran</h2>
+            <div style="font-size:12px;color:#BBD0C7;" id="scanSchoolSub">UPT SD Negeri 029 Bentenna</div>
+          </div>
+          <button class="btn btn-outline" id="toggleCameraBtn" type="button" style="padding:8px 12px;font-size:12px;">
+            Aktifkan Kamera
+          </button>
+        </div>
+
+        <div class="segment" style="background:rgba(255,255,255,0.08);">
+          <button class="seg-btn dark-mode active in" id="scanModeIn" type="button">DATANG</button>
+          <button class="seg-btn dark-mode out" id="scanModeOut" type="button">PULANG</button>
+        </div>
+
+        <div class="qr-reader-frame" id="qrReaderWrap">
+          <div id="qr-reader" style="width:100%;"></div>
+          <div id="qrPlaceholder" style="text-align:center;padding:24px;color:#BBD0C7;font-size:13px;">
+            Tekan <strong>Aktifkan Kamera</strong> untuk memindai Kartu QR murid langsung dari browser HP/laptop.
+          </div>
+        </div>
+
+        <div class="switch-row">
+          <div>
+            <div style="font-size:13.5px;font-weight:600;">Kirim WA Otomatis</div>
+            <div style="font-size:11.5px;color:#BBD0C7;">Siapkan pesan WhatsApp wali murid usai scan</div>
+          </div>
+          <label class="toggle">
+            <input type="checkbox" id="scanAutoWaToggle" />
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+
+        <button class="btn btn-outline btn-full mt-12" id="openManualLookupBtn" type="button" style="background:rgba(255,255,255,0.12);color:#fff;border-color:rgba(255,255,255,0.2);">
+          ⌨️ Cari Murid / Input NISN Manual
+        </button>
+      </div>
+    </section>
+
+    <!-- MURID -->
+    <section id="screen-students" class="screen">
+      <div>
+        <h2 class="teacher-title">Data Murid &amp; Kartu QR</h2>
+        <div class="muted" id="studentsCountSub">0 murid terdaftar</div>
+      </div>
+
+      <input class="input" id="studentSearchInput" type="search" placeholder="Cari nama murid, NISN, atau wali..." />
+
+      <div class="chip-row" id="studentClassChips"></div>
+      <div id="studentsList" style="display:flex;flex-direction:column;gap:10px;"></div>
+    </section>
+
+    <!-- LAPORAN -->
+    <section id="screen-reports" class="screen">
+      <div>
+        <h2 class="teacher-title">Laporan Kehadiran Guru</h2>
+        <div class="muted" id="reportsSchoolSub">UPT SD Negeri 029 Bentenna</div>
+      </div>
+
+      <div class="segment" style="margin-top:0;">
+        <button class="seg-btn active" id="reportTabDaily" type="button">Laporan Harian</button>
+        <button class="seg-btn" id="reportTabMonthly" type="button">Rekap Bulanan</button>
+      </div>
+
+      <div class="period-bar">
+        <button class="icon-btn" id="periodPrevBtn" type="button" aria-label="Sebelumnya">‹</button>
+        <div class="period-title">
+          <div class="period-main" id="periodLabel">-</div>
+          <div class="period-sub" id="periodSub">Tanggal terpilih</div>
+        </div>
+        <button class="icon-btn" id="periodNextBtn" type="button" aria-label="Berikutnya">›</button>
+      </div>
+
+      <div class="chip-row" id="reportClassChips"></div>
+
+      <div id="reportSummaryCard" class="card"></div>
+      <div id="reportList" style="display:flex;flex-direction:column;gap:10px;"></div>
+    </section>
+  </div>
+
+  <!-- FAB Tambah Murid -->
+  <button class="fab" id="addStudentFab" type="button" title="Tambah Murid" aria-label="Tambah Murid" style="display:none;">+</button>
+
+  <!-- Bottom Navigation -->
+  <nav class="bottom-nav" aria-label="Navigasi utama">
+    <button class="nav-item active" data-tab="home" type="button">
+      <span class="nav-pill">🏠</span>
+      <span>Beranda</span>
+    </button>
+    <button class="nav-item" data-tab="scan" type="button">
+      <span class="nav-pill">📷</span>
+      <span>Scan QR</span>
+    </button>
+    <button class="nav-item" data-tab="students" type="button">
+      <span class="nav-pill">👥</span>
+      <span>Murid</span>
+    </button>
+    <button class="nav-item" data-tab="reports" type="button">
+      <span class="nav-pill">📊</span>
+      <span>Laporan</span>
+    </button>
+  </nav>
+
+  <!-- Modal Root -->
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal" id="modalContent"></div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <!-- Client-side QR Scanner & Generator CDNs -->
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
+  <script src="/app.js" defer></script>
+</body>
+</html>
