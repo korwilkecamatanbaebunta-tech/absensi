@@ -120,12 +120,26 @@ fun onGoogleSignInClicked(
             }
         } catch (e: GetCredentialCancellationException) {
             Log.w(AUTH_TAG, "Google Sign-In flow cancelled or dismissed: ${e.message}", e)
-            onAuthCancelled()
+            val msg = e.message.orEmpty().lowercase()
+            if (msg.contains("28444") || msg.contains("developer") || msg.contains("not set up") || msg.contains("reauth")) {
+                onAuthError("Konfigurasi Google Sign-In tidak cocok (SHA-1 APK berbeda). Pastikan APK dibangun memakai kunci proyek asli (debug.keystore.base64).")
+            } else {
+                onAuthCancelled()
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.e(AUTH_TAG, "Google Sign-In failed", e)
-            onAuthError(e.localizedMessage ?: "Gagal masuk dengan akun Google.")
+            val raw = e.localizedMessage ?: e.message.orEmpty()
+            val lower = raw.lowercase()
+            val friendly = when {
+                lower.contains("28444") || lower.contains("developer") || lower.contains("10:") ->
+                    "Konfigurasi Google Sign-In tidak cocok (SHA-1 APK berbeda). Pastikan APK dibangun memakai kunci proyek asli."
+                lower.contains("network") ->
+                    "Koneksi internet bermasalah saat masuk dengan Google. Periksa jaringan Anda lalu coba lagi."
+                else -> raw.ifBlank { "Gagal masuk dengan akun Google." }
+            }
+            onAuthError(friendly)
         }
     }
 }
