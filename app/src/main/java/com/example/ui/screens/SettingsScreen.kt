@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.Chat
+import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.School
@@ -66,6 +67,7 @@ fun SettingsScreen(
     isSaving: Boolean,
     onBack: () -> Unit,
     onSave: (TeacherProfile) -> Unit,
+    onCloseApp: () -> Unit = {},
     onSignOut: () -> Unit
 ) {
     BackHandler { onBack() }
@@ -79,6 +81,7 @@ fun SettingsScreen(
     var departureStart by remember(profile) { mutableStateOf(profile.departureStart) }
     var autoOpenWhatsApp by remember(profile) { mutableStateOf(profile.autoOpenWhatsApp) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var showCloseAppDialog by remember { mutableStateOf(false) }
     var showSignOutDialog by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -267,7 +270,8 @@ fun SettingsScreen(
                             parentName = "Nama Wali",
                             dateKey = DateTimeHelper.todayDateKey(),
                             timeHHmmss = "07:12:00",
-                            status = AttendanceStatus.HADIR
+                            status = AttendanceStatus.HADIR,
+                            teacherName = teacherName
                         ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -316,6 +320,23 @@ fun SettingsScreen(
             }
 
             OutlinedButton(
+                onClick = { showCloseAppDialog = true },
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = MaterialTheme.colorScheme.primary
+                ),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp)
+                    .testTag("settings_close_app_button")
+            ) {
+                Icon(Icons.Rounded.PowerSettingsNew, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Tutup Aplikasi (Tetap Login)")
+            }
+
+            OutlinedButton(
                 onClick = { showSignOutDialog = true },
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.outlinedButtonColors(
@@ -329,11 +350,25 @@ fun SettingsScreen(
             ) {
                 Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Keluar dari Akun (${profile.teacherEmail.ifBlank { "Google" }})")
+                Text("Keluar Akun Google (${profile.teacherEmail.ifBlank { "Google" }})")
             }
 
             Spacer(modifier = Modifier.height(16.dp))
         }
+    }
+
+    if (showCloseAppDialog) {
+        ConfirmActionDialog(
+            title = "Tutup Aplikasi?",
+            message = "Aplikasi akan ditutup tanpa keluar dari akun Google Anda.",
+            confirmText = "Tutup Aplikasi",
+            isDestructive = false,
+            onConfirm = {
+                showCloseAppDialog = false
+                onCloseApp()
+            },
+            onDismiss = { showCloseAppDialog = false }
+        )
     }
 
     if (showSignOutDialog) {

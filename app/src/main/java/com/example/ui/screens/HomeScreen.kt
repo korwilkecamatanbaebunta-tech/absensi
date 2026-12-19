@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.Login
 import androidx.compose.material.icons.rounded.Logout
 import androidx.compose.material.icons.rounded.MedicalServices
 import androidx.compose.material.icons.rounded.PersonAdd
+import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Settings
@@ -41,7 +42,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,6 +65,7 @@ import com.example.data.ScanMode
 import com.example.data.Student
 import com.example.data.TeacherProfile
 import com.example.ui.components.AttendanceStatusPill
+import com.example.ui.components.ConfirmActionDialog
 import com.example.ui.components.EmptyStateIllustration
 import com.example.ui.components.ErrorBanner
 import com.example.ui.components.PulangBadge
@@ -91,11 +96,13 @@ fun HomeScreen(
     onOpenScanner: (ScanMode) -> Unit,
     onOpenAddStudent: () -> Unit,
     onOpenSettings: () -> Unit,
+    onCloseApp: () -> Unit = {},
     onMarkWaSent: (String, ScanMode) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val todayKey = remember { DateTimeHelper.todayDateKey() }
+    var showExitDialog by remember { mutableStateOf(false) }
     val summary = remember(students, todayRecords) {
         CsvReportExporter.computeDailySummary(students, todayRecords)
     }
@@ -128,15 +135,27 @@ fun HomeScreen(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                IconButton(
-                    onClick = onOpenSettings,
-                    modifier = Modifier.testTag("settings_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Settings,
-                        contentDescription = stringResource(R.string.cd_settings),
-                        tint = MaterialTheme.colorScheme.onSurface
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = onOpenSettings,
+                        modifier = Modifier.testTag("settings_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Settings,
+                            contentDescription = stringResource(R.string.cd_settings),
+                            tint = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                    IconButton(
+                        onClick = { showExitDialog = true },
+                        modifier = Modifier.testTag("close_app_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.PowerSettingsNew,
+                            contentDescription = "Tutup aplikasi tanpa keluar akun",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
         }
@@ -428,7 +447,8 @@ fun HomeScreen(
                         val msg = WhatsAppHelper.buildMessageForRecord(
                             record = record,
                             mode = mode,
-                            schoolName = profile.schoolName
+                            schoolName = profile.schoolName,
+                            teacherName = profile.teacherName
                         )
                         if (WhatsAppHelper.openWhatsApp(context, record.parentPhone, msg)) {
                             onMarkWaSent(record.id, mode)
@@ -439,6 +459,20 @@ fun HomeScreen(
         }
 
         item { Spacer(modifier = Modifier.height(12.dp)) }
+    }
+
+    if (showExitDialog) {
+        ConfirmActionDialog(
+            title = "Tutup Aplikasi?",
+            message = "Aplikasi akan ditutup tanpa keluar dari akun Google Anda.",
+            confirmText = "Tutup Aplikasi",
+            isDestructive = false,
+            onConfirm = {
+                showExitDialog = false
+                onCloseApp()
+            },
+            onDismiss = { showExitDialog = false }
+        )
     }
 }
 

@@ -100,6 +100,7 @@ fun ReportsScreen(
     onShiftDate: (Int) -> Unit,
     onShiftMonth: (Int) -> Unit,
     onSaveManualStatus: (Student, String, AttendanceStatus, String, () -> Unit) -> Unit,
+    onDeleteAttendance: (AttendanceRecord, String, () -> Unit) -> Unit = { _, _, done -> done() },
     onMarkWaSent: (String, ScanMode) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -305,7 +306,8 @@ fun ReportsScreen(
                                     val msg = WhatsAppHelper.buildMessageForRecord(
                                         record = record,
                                         mode = mode,
-                                        schoolName = profile.schoolName
+                                        schoolName = profile.schoolName,
+                                        teacherName = profile.teacherName
                                     )
                                     if (WhatsAppHelper.openWhatsApp(context, student.parentPhone, msg)) {
                                         onMarkWaSent(record.id, mode)
@@ -320,7 +322,8 @@ fun ReportsScreen(
                                         dateKey = selectedDateKey,
                                         timeHHmmss = "",
                                         status = AttendanceStatus.ALPA,
-                                        notes = "Mohon konfirmasi kehadiran ananda hari ini."
+                                        notes = "Mohon konfirmasi kehadiran ananda hari ini.",
+                                        teacherName = profile.teacherName
                                     )
                                     WhatsAppHelper.openWhatsApp(context, student.parentPhone, msg)
                                 }
@@ -377,9 +380,17 @@ fun ReportsScreen(
         ManualStatusDialog(
             student = editing,
             dateKey = selectedDateKey,
+            hasExistingRecord = existingRecord != null,
             initialStatus = existingRecord?.statusEnum() ?: AttendanceStatus.HADIR,
             initialNotes = existingRecord?.notes ?: "",
             onDismiss = { manualEditStudent = null },
+            onDelete = if (existingRecord != null) {
+                {
+                    onDeleteAttendance(existingRecord, editing.fullName) {
+                        manualEditStudent = null
+                    }
+                }
+            } else null,
             onSave = { status, notes ->
                 onSaveManualStatus(editing, selectedDateKey, status, notes) {
                     manualEditStudent = null
@@ -706,9 +717,11 @@ private fun MonthlyRecapRow(recap: MonthlyStudentRecap) {
 private fun ManualStatusDialog(
     student: Student,
     dateKey: String,
+    hasExistingRecord: Boolean,
     initialStatus: AttendanceStatus,
     initialNotes: String,
     onDismiss: () -> Unit,
+    onDelete: (() -> Unit)? = null,
     onSave: (AttendanceStatus, String) -> Unit
 ) {
     var status by remember { mutableStateOf(initialStatus) }
@@ -751,6 +764,17 @@ private fun ManualStatusDialog(
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
+                if (hasExistingRecord && onDelete != null) {
+                    TextButton(
+                        onClick = onDelete,
+                        modifier = Modifier.testTag("delete_attendance_button")
+                    ) {
+                        Text(
+                            "Hapus Laporan Kehadiran Ini",
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
             }
         },
         confirmButton = {

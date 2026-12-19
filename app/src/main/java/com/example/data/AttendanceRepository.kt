@@ -383,7 +383,36 @@ class AttendanceRepository(
         return try {
             val uid = requireUserId()
             require(studentId.isNotBlank()) { "ID murid tidak valid." }
-            val ref = studentsCol(uid).document(studentId)
+            val studentRef = studentsCol(uid).document(studentId)
+            docPath = studentRef.path
+
+            // Delete all attendance records belonging to this student so realtime feed & reports stay clean
+            val attendanceSnap = attendanceCol(uid)
+                .whereEqualTo("studentId", studentId)
+                .get()
+                .await()
+
+            val refsToDelete = attendanceSnap.documents.map { it.reference } + studentRef
+            refsToDelete.chunked(400).forEach { chunk ->
+                val batch = db.batch()
+                chunk.forEach { batch.delete(it) }
+                batch.commit().await()
+            }
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, docPath)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun deleteAttendanceRecord(attendanceId: String): Result<Unit> {
+        var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/attendance/$attendanceId"
+        return try {
+            val uid = requireUserId()
+            require(attendanceId.isNotBlank()) { "ID presensi tidak valid." }
+            val ref = attendanceCol(uid).document(attendanceId)
             docPath = ref.path
             ref.delete().await()
             Result.success(Unit)

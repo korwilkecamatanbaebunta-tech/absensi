@@ -57,6 +57,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.auth.findActivity
 import com.example.auth.signOutTeacher
 import com.example.data.AttendanceRepository
 import com.example.data.TeacherProfile
@@ -200,6 +201,9 @@ private fun AuthenticatedAppShell(
                     showSettings = false
                 }
             },
+            onCloseApp = {
+                context.findActivity()?.finishAndRemoveTask()
+            },
             onSignOut = {
                 signOutTeacher(credentialManager, scope) {
                     showSettings = false
@@ -309,6 +313,9 @@ private fun AuthenticatedAppShell(
                                 currentTab = AppDestination.STUDENTS
                             },
                             onOpenSettings = { showSettings = true },
+                            onCloseApp = {
+                                context.findActivity()?.finishAndRemoveTask()
+                            },
                             onMarkWaSent = viewModel::markWhatsAppSent,
                             modifier = contentModifier
                         )
@@ -359,6 +366,9 @@ private fun AuthenticatedAppShell(
                             onShiftDate = viewModel::shiftSelectedDate,
                             onShiftMonth = viewModel::shiftSelectedMonth,
                             onSaveManualStatus = viewModel::saveManualAttendance,
+                            onDeleteAttendance = { record, studentName, onDone ->
+                                viewModel.deleteAttendanceRecord(record.id, studentName, onDone)
+                            },
                             onMarkWaSent = viewModel::markWhatsAppSent,
                             modifier = contentModifier
                         )

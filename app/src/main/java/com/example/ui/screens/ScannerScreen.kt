@@ -157,7 +157,8 @@ fun ScannerScreen(
                 val msg = WhatsAppHelper.buildMessageForRecord(
                     record = outcome.record,
                     mode = outcome.mode,
-                    schoolName = profile.schoolName
+                    schoolName = profile.schoolName,
+                    teacherName = profile.teacherName
                 )
                 if (WhatsAppHelper.openWhatsApp(context, outcome.student.parentPhone, msg)) {
                     onMarkWaSent(outcome.record.id, outcome.mode)
@@ -430,7 +431,8 @@ fun ScannerScreen(
                     val msg = WhatsAppHelper.buildMessageForRecord(
                         record = outcome.record,
                         mode = outcome.mode,
-                        schoolName = profile.schoolName
+                        schoolName = profile.schoolName,
+                        teacherName = profile.teacherName
                     )
                     if (WhatsAppHelper.openWhatsApp(context, outcome.student.parentPhone, msg)) {
                         onMarkWaSent(outcome.record.id, outcome.mode)

@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -105,8 +106,18 @@ class AttendanceViewModel(
         )
 
     val todayAttendanceState: StateFlow<UiState<List<AttendanceRecord>>> =
-        repository.observeAttendanceForDate(currentUserId, DateTimeHelper.todayDateKey())
-            .map<List<AttendanceRecord>, UiState<List<AttendanceRecord>>> { UiState.Success(it) }
+        combine(
+            repository.observeAttendanceForDate(currentUserId, DateTimeHelper.todayDateKey()),
+            studentsState
+        ) { records, stuState ->
+            val filtered = if (stuState is UiState.Success) {
+                val validIds = stuState.data.map { it.id }.toSet()
+                records.filter { it.studentId in validIds }
+            } else {
+                records
+            }
+            UiState.Success(filtered) as UiState<List<AttendanceRecord>>
+        }
             .catch { error ->
                 val firestoreError = generateSequence(error) { it.cause }
                     .filterIsInstance<FirebaseFirestoreException>()
@@ -283,9 +294,35 @@ class AttendanceViewModel(
         viewModelScope.launch {
             val result = repository.deleteStudent(student.id)
             result.onSuccess {
-                _events.emit(AppEvent.ToastMessage("${student.fullName} dihapus dari daftar."))
+                if (_lastScanOutcome.value?.student?.id == student.id) {
+                    _lastScanOutcome.value = null
+                }
+                _events.emit(
+                    AppEvent.ToastMessage("${student.fullName} & riwayat kehadirannya telah dihapus.")
+                )
             }.onFailure { err ->
                 _events.emit(AppEvent.ToastMessage(err.message ?: "Gagal menghapus data murid."))
+            }
+        }
+    }
+
+    fun deleteAttendanceRecord(
+        attendanceId: String,
+        studentName: String,
+        onDone: () -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            val result = repository.deleteAttendanceRecord(attendanceId)
+            result.onSuccess {
+                if (_lastScanOutcome.value?.record?.id == attendanceId) {
+                    _lastScanOutcome.value = null
+                }
+                _events.emit(
+                    AppEvent.ToastMessage("Catatan kehadiran $studentName telah dihapus.")
+                )
+                onDone()
+            }.onFailure { err ->
+                _events.emit(AppEvent.ToastMessage(err.message ?: "Gagal menghapus catatan kehadiran."))
             }
         }
     }

@@ -210,55 +210,50 @@
   }
 
   // --- WhatsApp Templates ---
+  function getTeacherSignature() {
+    return (state.profile.teacherName || "").trim() || "Guru / Operator Presensi";
+  }
+
   function buildArrivalMessage(rec) {
     const statusLabel = {
-      HADIR: "HADIR (Tepat Waktu)",
-      TERLAMBAT: "HADIR (Terlambat)",
-      IZIN: "IZIN",
-      SAKIT: "SAKIT",
-      ALPA: "BELUM HADIR / ALPA"
+      HADIR: "Hadir (Tepat Waktu)",
+      TERLAMBAT: "Hadir (Terlambat)",
+      IZIN: "Izin",
+      SAKIT: "Sakit",
+      ALPA: "Belum Hadir / Alpa"
     }[rec.status] || rec.status;
-    const noteLine = rec.notes ? `\nCatatan      : ${rec.notes}` : "";
+    const noteLine = rec.notes ? `\nKet.   : ${rec.notes}` : "";
     return [
-      `Assalamu'alaikum Wr. Wb. / ${greetingByHour()},`,
-      `Yth. Bapak/Ibu *${rec.parentName || "Orang Tua/Wali"}*,`,
+      `*${state.profile.schoolName}*`,
+      `${greetingByHour()}, Yth. Bapak/Ibu *${rec.parentName || "Orang Tua/Wali"}*.`,
       ``,
-      `Berikut laporan kehadiran putra/putri Anda di *${state.profile.schoolName}*:`,
-      ``,
-      `Nama Murid : *${rec.studentName}*`,
-      `NISN       : ${rec.nisn}`,
-      `Kelas      : ${rec.className}`,
-      `Tanggal    : ${formatDisplayDate(rec.dateKey)}`,
-      `Status     : *${statusLabel}*`,
-      `Jam Datang : ${rec.checkInTime ? shortTime(rec.checkInTime) + " WITA" : "-"}${noteLine}`,
-      ``,
-      `Terima kasih atas kerja sama Bapak/Ibu.`,
+      `Info kehadiran ananda:`,
+      `Nama   : *${rec.studentName}* (${rec.className})`,
+      `Tgl    : ${formatDisplayDate(rec.dateKey)}`,
+      `Status : *${statusLabel}*`,
+      `Jam    : ${rec.checkInTime ? shortTime(rec.checkInTime) + " WITA" : "-"}${noteLine}`,
       ``,
       `Salam hangat,`,
-      `*Guru / Operator Presensi*`,
-      state.profile.schoolName
+      `*${getTeacherSignature()}*`
     ].join("\n");
   }
 
   function buildDepartureMessage(rec) {
+    const inText = rec.checkInTime ? shortTime(rec.checkInTime) + " WITA" : "-";
+    const outText = rec.checkOutTime ? shortTime(rec.checkOutTime) + " WITA" : "-";
     return [
-      `Assalamu'alaikum Wr. Wb. / ${greetingByHour()},`,
-      `Yth. Bapak/Ibu *${rec.parentName || "Orang Tua/Wali"}*,`,
+      `*${state.profile.schoolName}*`,
+      `${greetingByHour()}, Yth. Bapak/Ibu *${rec.parentName || "Orang Tua/Wali"}*.`,
       ``,
-      `Kami informasikan putra/putri Anda telah *PULANG* dari *${state.profile.schoolName}*:`,
+      `Ananda telah *PULANG*:`,
+      `Nama   : *${rec.studentName}* (${rec.className})`,
+      `Tgl    : ${formatDisplayDate(rec.dateKey)}`,
+      `Datang : ${inText} | Pulang: *${outText}*`,
       ``,
-      `Nama Murid : *${rec.studentName}*`,
-      `NISN       : ${rec.nisn}`,
-      `Kelas      : ${rec.className}`,
-      `Tanggal    : ${formatDisplayDate(rec.dateKey)}`,
-      `Jam Datang : ${rec.checkInTime ? shortTime(rec.checkInTime) + " WITA" : "-"}`,
-      `Jam Pulang : *${rec.checkOutTime ? shortTime(rec.checkOutTime) + " WITA" : "-"}*`,
-      ``,
-      `Mohon memastikan ananda tiba di rumah dengan selamat. Terima kasih.`,
+      `Mohon pastikan tiba di rumah dengan selamat.`,
       ``,
       `Salam hangat,`,
-      `*Guru / Operator Presensi*`,
-      state.profile.schoolName
+      `*${getTeacherSignature()}*`
     ].join("\n");
   }
 
@@ -282,8 +277,9 @@
   // --- Attendance Core ---
   function getTodayRecords() {
     const today = todayDateKey();
+    const activeIds = new Set(state.students.map((s) => s.id));
     return Object.values(state.attendance)
-      .filter((r) => r.dateKey === today)
+      .filter((r) => r.dateKey === today && activeIds.has(r.studentId))
       .sort((a, b) => (b.checkOutTime || b.checkInTime || "").localeCompare(a.checkOutTime || a.checkInTime || ""));
   }
 
@@ -638,7 +634,7 @@
         type: "button",
         textContent: "💬 Kirim Info Kartu ke WA Orang Tua",
         onClick: () => {
-          const msg = `Assalamu'alaikum Wr. Wb.,\nYth. Bapak/Ibu *${student.parentName}*,\n\nBerikut kode presensi QR *${state.profile.schoolName}* untuk ananda:\nNama : *${student.fullName}*\nNISN : ${student.nisn}\nKelas: ${student.className}\nKode : ${student.qrCodeValue}\n\nMohon disimpan untuk pemindaian datang & pulang setiap hari sekolah.`;
+          const msg = `*${state.profile.schoolName}*\nYth. Bapak/Ibu *${student.parentName}*, kode presensi QR ananda:\nNama  : *${student.fullName}* (${student.className})\nNISN  : ${student.nisn}\nKode  : \`${student.qrCodeValue}\`\n\nMohon dibawa setiap hari sekolah.\n\nSalam hangat,\n*${getTeacherSignature()}*`;
           openWhatsApp(student.parentPhone, msg);
         }
       }));
@@ -784,6 +780,23 @@
           }
         })
       ]));
+      if (existing) {
+        root.appendChild(el("button", {
+          className: "btn btn-outline btn-full mt-12",
+          type: "button",
+          style: "color:#b91c1c;border-color:#fca5a5;",
+          textContent: "🗑 Hapus Laporan Kehadiran Ini",
+          onClick: () => {
+            if (confirm(`Hapus laporan kehadiran ${student.fullName} pada ${formatDisplayDate(dateKey)}?`)) {
+              delete state.attendance[id];
+              saveState();
+              renderAll();
+              closeModal();
+              showToast(`Laporan kehadiran ${student.fullName} dihapus.`);
+            }
+          }
+        }));
+      }
     });
   }
 
@@ -1213,11 +1226,16 @@
             title: "Hapus",
             textContent: "🗑",
             onClick: () => {
-              if (confirm(`Hapus data ${s.fullName}?`)) {
+              if (confirm(`Hapus data ${s.fullName} beserta riwayat kehadirannya?`)) {
                 state.students = state.students.filter((x) => x.id !== s.id);
+                for (const key of Object.keys(state.attendance)) {
+                  if (state.attendance[key]?.studentId === s.id) {
+                    delete state.attendance[key];
+                  }
+                }
                 saveState();
                 renderAll();
-                showToast(`${s.fullName} dihapus.`);
+                showToast(`${s.fullName} dan riwayat kehadirannya dihapus.`);
               }
             }
           })

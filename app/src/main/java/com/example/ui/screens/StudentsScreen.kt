@@ -368,7 +368,11 @@ fun StudentsScreen(
                     QrCodeGenerator.shareStudentQrCard(context, preview, profile.schoolName)
                 },
                 onSendWaIntro = {
-                    val msg = WhatsAppHelper.buildStudentQrIntroMessage(preview, profile.schoolName)
+                    val msg = WhatsAppHelper.buildStudentQrIntroMessage(
+                        student = preview,
+                        schoolName = profile.schoolName,
+                        teacherName = profile.teacherName
+                    )
                     WhatsAppHelper.openWhatsApp(context, preview.parentPhone, msg)
                 },
                 onClose = { qrPreviewStudent = null }

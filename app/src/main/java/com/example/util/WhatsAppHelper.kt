@@ -16,6 +16,9 @@ import com.example.data.TeacherProfile
 
 object WhatsAppHelper {
 
+    private fun signatureOf(teacherName: String): String =
+        teacherName.trim().ifBlank { "Guru / Operator Presensi" }
+
     fun buildArrivalMessage(
         schoolName: String,
         studentName: String,
@@ -25,38 +28,34 @@ object WhatsAppHelper {
         dateKey: String,
         timeHHmmss: String,
         status: AttendanceStatus,
-        notes: String = ""
+        notes: String = "",
+        teacherName: String = ""
     ): String {
         val statusText = when (status) {
-            AttendanceStatus.HADIR -> "HADIR (Tepat Waktu)"
-            AttendanceStatus.TERLAMBAT -> "HADIR (Terlambat)"
-            AttendanceStatus.IZIN -> "IZIN"
-            AttendanceStatus.SAKIT -> "SAKIT"
-            AttendanceStatus.ALPA -> "BELUM HADIR / ALPA"
+            AttendanceStatus.HADIR -> "Hadir (Tepat Waktu)"
+            AttendanceStatus.TERLAMBAT -> "Hadir (Terlambat)"
+            AttendanceStatus.IZIN -> "Izin"
+            AttendanceStatus.SAKIT -> "Sakit"
+            AttendanceStatus.ALPA -> "Belum Hadir / Alpa"
         }
         val greeting = DateTimeHelper.greetingByHour()
         val displayDate = DateTimeHelper.formatDisplayDate(dateKey)
         val displayTime = if (timeHHmmss.isNotBlank()) "${DateTimeHelper.formatShortTime(timeHHmmss)} WITA" else "-"
-        val noteLine = if (notes.isNotBlank()) "\nCatatan       : $notes" else ""
+        val noteLine = if (notes.isNotBlank()) "\nKet.   : $notes" else ""
+        val teacherSign = signatureOf(teacherName)
 
         return """
-            Assalamu'alaikum Wr. Wb. / $greeting,
-            Yth. Bapak/Ibu *$parentName*,
+            *$schoolName*
+            $greeting, Yth. Bapak/Ibu *$parentName*.
 
-            Berikut laporan kehadiran putra/putri Anda di *$schoolName*:
-
-            Nama Murid : *$studentName*
-            NISN              : $nisn
-            Kelas             : $className
-            Hari/Tanggal : $displayDate
-            Status            : *$statusText*
-            Jam Datang   : $displayTime$noteLine
-
-            Terima kasih atas kerja sama dan perhatian Bapak/Ibu dalam mendukung kedisiplinan siswa.
+            Info kehadiran ananda:
+            Nama   : *$studentName* ($className)
+            Tgl    : $displayDate
+            Status : *$statusText*
+            Jam    : $displayTime$noteLine
 
             Salam hangat,
-            *Guru / Operator Presensi*
-            $schoolName
+            *$teacherSign*
         """.trimIndent()
     }
 
@@ -68,38 +67,36 @@ object WhatsAppHelper {
         parentName: String,
         dateKey: String,
         checkInTime: String,
-        checkOutTime: String
+        checkOutTime: String,
+        teacherName: String = ""
     ): String {
         val greeting = DateTimeHelper.greetingByHour()
         val displayDate = DateTimeHelper.formatDisplayDate(dateKey)
         val inText = if (checkInTime.isNotBlank()) "${DateTimeHelper.formatShortTime(checkInTime)} WITA" else "-"
         val outText = if (checkOutTime.isNotBlank()) "${DateTimeHelper.formatShortTime(checkOutTime)} WITA" else "-"
+        val teacherSign = signatureOf(teacherName)
 
         return """
-            Assalamu'alaikum Wr. Wb. / $greeting,
-            Yth. Bapak/Ibu *$parentName*,
+            *$schoolName*
+            $greeting, Yth. Bapak/Ibu *$parentName*.
 
-            Kami informasikan bahwa putra/putri Anda telah *PULANG* dari *$schoolName*:
+            Ananda telah *PULANG*:
+            Nama   : *$studentName* ($className)
+            Tgl    : $displayDate
+            Datang : $inText | Pulang: *$outText*
 
-            Nama Murid : *$studentName*
-            NISN              : $nisn
-            Kelas             : $className
-            Hari/Tanggal : $displayDate
-            Jam Datang   : $inText
-            Jam Pulang   : *$outText*
-
-            Mohon memastikan ananda tiba di rumah dengan selamat. Terima kasih.
+            Mohon pastikan tiba di rumah dengan selamat.
 
             Salam hangat,
-            *Guru / Operator Presensi*
-            $schoolName
+            *$teacherSign*
         """.trimIndent()
     }
 
     fun buildMessageForRecord(
         record: AttendanceRecord,
         mode: ScanMode,
-        schoolName: String = TeacherProfile.DEFAULT_SCHOOL_NAME
+        schoolName: String = TeacherProfile.DEFAULT_SCHOOL_NAME,
+        teacherName: String = ""
     ): String {
         return if (mode == ScanMode.CHECK_OUT && record.hasCheckOut()) {
             buildDepartureMessage(
@@ -110,7 +107,8 @@ object WhatsAppHelper {
                 parentName = record.parentName.ifBlank { "Orang Tua/Wali" },
                 dateKey = record.dateKey,
                 checkInTime = record.checkInTime,
-                checkOutTime = record.checkOutTime
+                checkOutTime = record.checkOutTime,
+                teacherName = teacherName
             )
         } else {
             buildArrivalMessage(
@@ -122,23 +120,29 @@ object WhatsAppHelper {
                 dateKey = record.dateKey,
                 timeHHmmss = record.checkInTime,
                 status = record.statusEnum(),
-                notes = record.notes
+                notes = record.notes,
+                teacherName = teacherName
             )
         }
     }
 
-    fun buildStudentQrIntroMessage(student: Student, schoolName: String): String {
+    fun buildStudentQrIntroMessage(
+        student: Student,
+        schoolName: String,
+        teacherName: String = ""
+    ): String {
+        val teacherSign = signatureOf(teacherName)
         return """
-            Assalamu'alaikum Wr. Wb.,
-            Yth. Bapak/Ibu *${student.parentName}*,
-
-            Berikut informasi kode presensi QR *$schoolName* untuk ananda:
-            Nama  : *${student.fullName}*
+            *$schoolName*
+            Yth. Bapak/Ibu *${student.parentName}*, kode presensi QR ananda:
+            Nama  : *${student.fullName}* (${student.className})
             NISN  : ${student.nisn}
-            Kelas : ${student.className}
             Kode  : `${student.qrCodeValue}`
 
-            Mohon kartu QR disimpan dan dibawa setiap hari sekolah untuk pemindaian datang & pulang. Terima kasih.
+            Mohon dibawa setiap hari sekolah.
+
+            Salam hangat,
+            *$teacherSign*
         """.trimIndent()
     }
 
