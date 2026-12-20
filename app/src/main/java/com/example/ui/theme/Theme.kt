@@ -11,10 +11,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 private val LightColorScheme = lightColorScheme(
-    primary = EmeraldPrimary,
-    onPrimary = EmeraldOnPrimary,
-    primaryContainer = EmeraldContainer,
-    onPrimaryContainer = EmeraldOnContainer,
+    primary = RoyalBluePrimary,
+    onPrimary = RoyalBlueOnPrimary,
+    primaryContainer = RoyalBlueContainer,
+    onPrimaryContainer = RoyalBlueOnContainer,
     secondary = SlateSecondary,
     onSecondary = SlateOnSecondary,
     secondaryContainer = SlateContainer,
@@ -30,10 +30,10 @@ private val LightColorScheme = lightColorScheme(
     surfaceVariant = SoftSurfaceVariant,
     onSurfaceVariant = MutedOnSurfaceVariant,
     surfaceContainerLowest = CrispSurface,
-    surfaceContainerLow = Color(0xFFF3F6F3),
+    surfaceContainerLow = Color(0xFFF5FAFF),
     surfaceContainer = SoftSurfaceVariant,
-    surfaceContainerHigh = Color(0xFFE5EBE7),
-    surfaceContainerHighest = Color(0xFFDCE3DF),
+    surfaceContainerHigh = Color(0xFFD9E9FB),
+    surfaceContainerHighest = Color(0xFFCCE1F8),
     outline = HairlineOutline,
     outlineVariant = SubtleOutlineVariant,
     error = CrimsonError,
@@ -43,31 +43,31 @@ private val LightColorScheme = lightColorScheme(
 )
 
 private val DarkColorScheme = darkColorScheme(
-    primary = EmeraldDarkPrimary,
-    onPrimary = Color(0xFF00382C),
-    primaryContainer = EmeraldDarkContainer,
-    onPrimaryContainer = EmeraldDarkOnContainer,
+    primary = RoyalBlueDarkPrimary,
+    onPrimary = Color(0xFF00275B),
+    primaryContainer = RoyalBlueDarkContainer,
+    onPrimaryContainer = RoyalBlueDarkOnContainer,
     secondary = SlateDarkSecondary,
-    onSecondary = Color(0xFF082032),
+    onSecondary = Color(0xFF06234B),
     secondaryContainer = SlateDarkContainer,
-    onSecondaryContainer = Color(0xFFD2E4F5),
+    onSecondaryContainer = Color(0xFFD2E6FF),
     tertiary = GoldDarkTertiary,
     onTertiary = Color(0xFF3E2600),
     tertiaryContainer = GoldDarkContainer,
-    onTertiaryContainer = Color(0xFFFFDEA0),
+    onTertiaryContainer = Color(0xFFFFE0A3),
     background = DarkForestBackground,
     onBackground = DarkInkOnSurface,
     surface = DarkForestSurface,
     onSurface = DarkInkOnSurface,
     surfaceVariant = DarkForestSurfaceVariant,
     onSurfaceVariant = DarkMutedText,
-    surfaceContainerLowest = Color(0xFF0B110E),
+    surfaceContainerLowest = Color(0xFF040D1B),
     surfaceContainerLow = DarkForestSurface,
-    surfaceContainer = Color(0xFF192620),
-    surfaceContainerHigh = Color(0xFF21312A),
-    surfaceContainerHighest = Color(0xFF293B33),
+    surfaceContainer = Color(0xFF122645),
+    surfaceContainerHigh = Color(0xFF183157),
+    surfaceContainerHighest = Color(0xFF1F3C69),
     outline = DarkOutline,
-    outlineVariant = Color(0xFF22312B),
+    outlineVariant = Color(0xFF1A3154),
     error = Color(0xFFFFB4AB),
     onError = Color(0xFF690005),
     errorContainer = Color(0xFF93000A),
@@ -75,10 +75,10 @@ private val DarkColorScheme = darkColorScheme(
 )
 
 val AppShapes = Shapes(
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(22.dp),
-    extraLarge = RoundedCornerShape(28.dp)
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(30.dp)
 )
 
 @Composable

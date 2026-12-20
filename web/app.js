@@ -226,29 +226,34 @@
       SAKIT: "Sakit (S)",
       ALPA: "Tanpa Keterangan (TK)"
     }[rec.status] || rec.status;
-    const noteLine = rec.notes ? `\nKet.   : ${rec.notes}` : "";
-    let detailLines;
-    if (rec.status === "SAKIT") {
-      detailLines = `Status : *${statusLabel}*${noteLine}\n\nSemoga ananda lekas sembuh.`;
-    } else if (rec.status === "IZIN") {
-      detailLines = `Status : *${statusLabel}*${noteLine}\n\nTerima kasih atas pemberitahuannya.`;
-    } else if (rec.status === "ALPA") {
-      detailLines = `Status : *${statusLabel}*${noteLine}\n\nMohon konfirmasi kehadiran ananda hari ini.`;
-    } else {
-      detailLines = `Status : *${statusLabel}*\nJam    : ${rec.checkInTime ? shortTime(rec.checkInTime) + " WITA" : "-"}${noteLine}`;
-    }
-    return [
+    const lines = [
       `*${state.profile.schoolName}*`,
-      `${greetingByHour()}, Yth. Bapak/Ibu *${rec.parentName || "Orang Tua/Wali"}*.`,
+      `Laporan Kehadiran Murid`,
       ``,
-      `Info kehadiran ananda:`,
-      `Nama   : *${rec.studentName}* (${rec.className})`,
-      `Tgl    : ${formatDisplayDate(rec.dateKey)}`,
-      detailLines,
+      `${greetingByHour()}, Bapak/Ibu *${rec.parentName || "Orang Tua/Wali"}*.`,
+      `Berikut informasi kehadiran ananda hari ini:`,
       ``,
-      `Salam hangat,`,
-      `*${getTeacherSignature()}*`
-    ].join("\n");
+      `• *Nama:* ${rec.studentName}`,
+      `• *Kelas:* ${rec.className}`,
+      `• *Tanggal:* ${formatDisplayDate(rec.dateKey)}`,
+      `• *Status:* ${statusLabel}`
+    ];
+    if (rec.status === "HADIR" || rec.status === "TERLAMBAT") {
+      lines.push(`• *Jam Masuk:* ${rec.checkInTime ? shortTime(rec.checkInTime) + " WITA" : "-"}`);
+    }
+    if (rec.notes) {
+      lines.push(`• *Catatan:* ${String(rec.notes).trim().replace(/\s+/g, " ")}`);
+    }
+    const closing =
+      rec.status === "SAKIT"
+        ? "Semoga ananda lekas sembuh dan dapat kembali belajar."
+        : rec.status === "IZIN"
+          ? "Terima kasih atas pemberitahuannya."
+          : rec.status === "ALPA"
+            ? "Mohon konfirmasi kehadiran ananda hari ini."
+            : "Terima kasih atas perhatian dan kerja samanya.";
+    lines.push(``, closing, ``, `Salam hangat,`, `*${getTeacherSignature()}*`);
+    return lines.join("\n");
   }
 
   function buildDepartureMessage(rec) {
@@ -256,14 +261,18 @@
     const outText = rec.checkOutTime ? shortTime(rec.checkOutTime) + " WITA" : "-";
     return [
       `*${state.profile.schoolName}*`,
-      `${greetingByHour()}, Yth. Bapak/Ibu *${rec.parentName || "Orang Tua/Wali"}*.`,
+      `Laporan Kepulangan Murid`,
       ``,
-      `Ananda telah *PULANG*:`,
-      `Nama   : *${rec.studentName}* (${rec.className})`,
-      `Tgl    : ${formatDisplayDate(rec.dateKey)}`,
-      `Datang : ${inText} | Pulang: *${outText}*`,
+      `${greetingByHour()}, Bapak/Ibu *${rec.parentName || "Orang Tua/Wali"}*.`,
+      `Kami informasikan bahwa ananda telah pulang sekolah:`,
       ``,
-      `Mohon pastikan tiba di rumah dengan selamat.`,
+      `• *Nama:* ${rec.studentName}`,
+      `• *Kelas:* ${rec.className}`,
+      `• *Tanggal:* ${formatDisplayDate(rec.dateKey)}`,
+      `• *Jam Datang:* ${inText}`,
+      `• *Jam Pulang:* ${outText}`,
+      ``,
+      `Mohon pastikan ananda tiba di rumah dengan selamat.`,
       ``,
       `Salam hangat,`,
       `*${getTeacherSignature()}*`
@@ -647,7 +656,23 @@
         type: "button",
         textContent: "💬 Kirim Info Kartu ke WA Orang Tua",
         onClick: () => {
-          const msg = `*${state.profile.schoolName}*\nYth. Bapak/Ibu *${student.parentName}*, kode presensi QR ananda:\nNama  : *${student.fullName}* (${student.className})\nNISN  : ${student.nisn}\nKode  : \`${student.qrCodeValue}\`\n\nMohon dibawa setiap hari sekolah.\n\nSalam hangat,\n*${getTeacherSignature()}*`;
+          const msg = [
+            `*${state.profile.schoolName}*`,
+            `Kartu Presensi QR Murid`,
+            ``,
+            `Yth. Bapak/Ibu *${student.parentName || "Orang Tua/Wali"}*,`,
+            `Berikut data kartu presensi QR ananda:`,
+            ``,
+            `• *Nama:* ${student.fullName}`,
+            `• *Kelas:* ${student.className}`,
+            `• *NISN:* ${student.nisn}`,
+            `• *Kode QR:* ${student.qrCodeValue}`,
+            ``,
+            `Mohon dibawa setiap hari sekolah untuk absensi.`,
+            ``,
+            `Salam hangat,`,
+            `*${getTeacherSignature()}*`
+          ].join("\n");
           openWhatsApp(student.parentPhone, msg);
         }
       }));
@@ -1839,6 +1864,33 @@
   $("modalBackdrop").addEventListener("click", (e) => {
     if (e.target === $("modalBackdrop")) closeModal();
   });
+
+  const savedLogo = localStorage.getItem("absen_custom_school_logo");
+  if (savedLogo && $("schoolLogoImg")) {
+    $("schoolLogoImg").src = savedLogo;
+  }
+  const logoBadgeEl = $("schoolLogoBadge");
+  const logoInputEl = $("schoolLogoInput");
+  if (logoBadgeEl && logoInputEl) {
+    logoBadgeEl.addEventListener("click", () => logoInputEl.click());
+    logoInputEl.addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      e.target.value = "";
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const dataUrl = String(reader.result || "");
+        if (dataUrl.startsWith("data:image/")) {
+          try {
+            localStorage.setItem("absen_custom_school_logo", dataUrl);
+          } catch (_) {}
+          if ($("schoolLogoImg")) $("schoolLogoImg").src = dataUrl;
+          showToast("Logo sekolah berhasil diperbarui.");
+        }
+      };
+      reader.readAsDataURL(file);
+    });
+  }
 
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("/sw.js").catch(() => {});

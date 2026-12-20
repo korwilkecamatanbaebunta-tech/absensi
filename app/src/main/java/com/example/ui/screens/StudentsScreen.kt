@@ -51,6 +51,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -63,6 +64,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -78,11 +80,20 @@ import com.example.data.AttendanceRepository
 import com.example.data.DateTimeHelper
 import com.example.data.Student
 import com.example.data.TeacherProfile
+import com.example.ui.components.AppCreatorFooter
+import com.example.ui.components.BlueWaveHeader
 import com.example.ui.components.ConfirmActionDialog
 import com.example.ui.components.EmptyStateIllustration
 import com.example.ui.components.ErrorBanner
+import com.example.ui.components.GlossyGreenPillButton
+import com.example.ui.components.OutlinedWhitePillButton
+import com.example.ui.components.SoftBlueFilterChip
+import com.example.ui.components.WaveAppBackground
 import com.example.ui.theme.GoldTertiary
 import com.example.ui.theme.MonoFontFamily
+import com.example.ui.theme.RoyalBlueBright
+import com.example.ui.theme.RoyalBlueDeep
+import com.example.ui.theme.RoyalBluePrimary
 import com.example.ui.theme.WhatsAppGreen
 import com.example.util.CsvImportPreview
 import com.example.util.QrCodeGenerator
@@ -156,181 +167,193 @@ fun StudentsScreen(
         }
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-    ) {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 92.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = "Data Murid & Kartu QR",
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = "${students.size} murid terdaftar • ${profile.schoolName}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+    WaveAppBackground(modifier = modifier) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                BlueWaveHeader {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 18.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = "Data Murid & Kartu QR",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = Color.White,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        Text(
+                            text = "${students.size} murid terdaftar • ${profile.schoolName}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFFD6ECFF)
+                        )
+                    }
                 }
-            }
 
-            if (errorMessage != null) {
-                item { ErrorBanner(message = errorMessage) }
-            }
-
-            if (importReadError != null) {
-                item { ErrorBanner(message = importReadError!!) }
-            }
-
-            // Bulk CSV Upload & Template Bar
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 92.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Button(
-                        onClick = {
-                            importReadError = null
-                            csvPickerLauncher.launch(
-                                arrayOf(
-                                    "text/csv",
-                                    "text/comma-separated-values",
-                                    "application/csv",
-                                    "text/plain",
-                                    "*/*"
-                                )
-                            )
-                        },
-                        enabled = !isSaving,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .testTag("import_csv_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.UploadFile,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Impor CSV", maxLines = 1, softWrap = false)
+                    if (errorMessage != null) {
+                        item { ErrorBanner(message = errorMessage) }
                     }
-                    OutlinedButton(
-                        onClick = { StudentCsvImporter.shareTemplateCsv(context) },
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .testTag("download_template_csv_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Download,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Template CSV", maxLines = 1, softWrap = false)
-                    }
-                }
-            }
 
-            item {
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    placeholder = { Text("Cari nama murid, NISN, atau wali...") },
-                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                    trailingIcon = {
-                        if (searchQuery.isNotBlank()) {
-                            IconButton(onClick = { searchQuery = "" }) {
-                                Icon(Icons.Rounded.Close, contentDescription = "Hapus pencarian")
+                    if (importReadError != null) {
+                        item { ErrorBanner(message = importReadError!!) }
+                    }
+
+                    // Green Import CSV | White Template CSV pills
+                    item {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            GlossyGreenPillButton(
+                                text = "Import CSV",
+                                icon = Icons.Rounded.UploadFile,
+                                enabled = !isSaving,
+                                height = 48.dp,
+                                onClick = {
+                                    importReadError = null
+                                    csvPickerLauncher.launch(
+                                        arrayOf(
+                                            "text/csv",
+                                            "text/comma-separated-values",
+                                            "application/csv",
+                                            "text/plain",
+                                            "*/*"
+                                        )
+                                    )
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("import_csv_button")
+                            )
+                            OutlinedWhitePillButton(
+                                text = "Template CSV",
+                                icon = Icons.Rounded.Download,
+                                height = 48.dp,
+                                onClick = { StudentCsvImporter.shareTemplateCsv(context) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("download_template_csv_button")
+                            )
+                        }
+                    }
+
+                    // White pill search bar
+                    item {
+                        OutlinedTextField(
+                            value = searchQuery,
+                            onValueChange = { searchQuery = it },
+                            placeholder = { Text("Cari nama murid, NISN, atau wali...") },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Rounded.Search,
+                                    contentDescription = null,
+                                    tint = RoyalBlueDeep
+                                )
+                            },
+                            trailingIcon = {
+                                if (searchQuery.isNotBlank()) {
+                                    IconButton(onClick = { searchQuery = "" }) {
+                                        Icon(Icons.Rounded.Close, contentDescription = "Hapus pencarian")
+                                    }
+                                }
+                            },
+                            singleLine = true,
+                            shape = RoundedCornerShape(999.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = Color.White,
+                                unfocusedContainerColor = Color.White,
+                                focusedBorderColor = RoyalBluePrimary,
+                                unfocusedBorderColor = Color(0xFF9EC5F4)
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .shadow(2.dp, RoundedCornerShape(999.dp), ambientColor = Color(0x140057D8))
+                                .testTag("student_search_input")
+                        )
+                    }
+
+                    // Horizontal blue pill class filter chips
+                    item {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            classOptions.forEach { cls ->
+                                SoftBlueFilterChip(
+                                    label = cls,
+                                    selected = selectedClass == cls,
+                                    onClick = { selectedClass = cls }
+                                )
                             }
                         }
-                    },
-                    singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("student_search_input")
-                )
-            }
+                    }
 
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    classOptions.forEach { cls ->
-                        FilterChip(
-                            selected = selectedClass == cls,
-                            onClick = { selectedClass = cls },
-                            label = { Text(cls, maxLines = 1, softWrap = false) }
-                        )
+                    if (filteredStudents.isEmpty()) {
+                        item {
+                            EmptyStateIllustration(
+                                title = if (students.isEmpty()) "Belum Ada Data Murid" else "Murid Tidak Ditemukan",
+                                subtitle = if (students.isEmpty()) {
+                                    "Tambahkan data murid beserta nomor WhatsApp orang tua untuk otomatis membuat Kartu QR Code."
+                                } else {
+                                    "Coba ubah kata kunci pencarian atau pilih filter kelas lain."
+                                },
+                                actionLabel = if (students.isEmpty()) "Tambah Murid Pertama" else null,
+                                onAction = if (students.isEmpty()) {
+                                    {
+                                        editingStudent = null
+                                        showFormSheet = true
+                                    }
+                                } else null
+                            )
+                        }
+                    } else {
+                        items(filteredStudents, key = { it.id }) { student ->
+                            StudentListCard(
+                                student = student,
+                                onShowQr = { qrPreviewStudent = student },
+                                onEdit = {
+                                    editingStudent = student
+                                    showFormSheet = true
+                                },
+                                onDelete = { pendingDeleteStudent = student }
+                            )
+                        }
+                    }
+
+                    item {
+                        AppCreatorFooter()
                     }
                 }
             }
 
-            if (filteredStudents.isEmpty()) {
-                item {
-                    EmptyStateIllustration(
-                        title = if (students.isEmpty()) "Belum Ada Data Murid" else "Murid Tidak Ditemukan",
-                        subtitle = if (students.isEmpty()) {
-                            "Tambahkan data murid beserta nomor WhatsApp orang tua untuk otomatis membuat Kartu QR Code."
-                        } else {
-                            "Coba ubah kata kunci pencarian atau pilih filter kelas lain."
-                        },
-                        actionLabel = if (students.isEmpty()) "Tambah Murid Pertama" else null,
-                        onAction = if (students.isEmpty()) {
-                            {
-                                editingStudent = null
-                                showFormSheet = true
-                            }
-                        } else null
-                    )
-                }
-            } else {
-                items(filteredStudents, key = { it.id }) { student ->
-                    StudentListCard(
-                        student = student,
-                        onShowQr = { qrPreviewStudent = student },
-                        onEdit = {
-                            editingStudent = student
-                            showFormSheet = true
-                        },
-                        onDelete = { pendingDeleteStudent = student }
-                    )
-                }
+            // Circular Royal Blue FAB matching Tampilan_Aplikasi_Data_Murid_Modern
+            FloatingActionButton(
+                onClick = {
+                    editingStudent = null
+                    showFormSheet = true
+                },
+                containerColor = RoyalBlueBright,
+                contentColor = Color.White,
+                shape = CircleShape,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(18.dp)
+                    .shadow(8.dp, CircleShape, ambientColor = Color(0x440057D8))
+                    .testTag("add_student_fab")
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Add,
+                    contentDescription = stringResource(R.string.action_add_student)
+                )
             }
-        }
-
-        FloatingActionButton(
-            onClick = {
-                editingStudent = null
-                showFormSheet = true
-            },
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
-            shape = RoundedCornerShape(16.dp),
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(18.dp)
-                .testTag("add_student_fab")
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Add,
-                contentDescription = stringResource(R.string.action_add_student)
-            )
         }
     }
 
@@ -400,7 +423,7 @@ fun StudentsScreen(
         AlertDialog(
             onDismissRequest = { importPreview = null },
             title = {
-                Text("Konfirmasi Impor Murid", style = MaterialTheme.typography.titleLarge)
+                Text("Konfirmasi Impor Murid", style = MaterialTheme.typography.titleLarge, color = RoyalBlueDeep)
             },
             text = {
                 Column(
@@ -462,10 +485,11 @@ private fun StudentListCard(
     Card(
         modifier = Modifier
             .fillMaxWidth()
+            .shadow(3.dp, RoundedCornerShape(20.dp), ambientColor = Color(0x180057D8))
             .clickable(onClick = onShowQr),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        border = BorderStroke(1.dp, Color(0xFFDCEBFF))
     ) {
         Row(
             modifier = Modifier
@@ -480,7 +504,7 @@ private fun StudentListCard(
                     .clip(CircleShape)
                     .background(
                         if (student.gender == "P") Color(0xFFFFE6EE)
-                        else MaterialTheme.colorScheme.primaryContainer
+                        else Color(0xFFD8EBFF)
                     ),
                 contentAlignment = Alignment.Center
             ) {
@@ -488,8 +512,8 @@ private fun StudentListCard(
                     text = student.fullName.take(1).uppercase(),
                     style = MaterialTheme.typography.titleMedium,
                     color = if (student.gender == "P") Color(0xFFB52D5D)
-                    else MaterialTheme.colorScheme.onPrimaryContainer,
-                    fontWeight = FontWeight.Bold
+                    else RoyalBluePrimary,
+                    fontWeight = FontWeight.ExtraBold
                 )
             }
 
@@ -500,14 +524,15 @@ private fun StudentListCard(
                 Text(
                     text = student.fullName,
                     style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = RoyalBlueDeep,
+                    fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = "${student.className} • NISN ${student.nisn}",
                     style = MaterialTheme.typography.bodySmall.copy(fontFamily = MonoFontFamily),
-                    color = MaterialTheme.colorScheme.primary,
+                    color = RoyalBluePrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -528,7 +553,7 @@ private fun StudentListCard(
                     Icon(
                         imageVector = Icons.Rounded.QrCode2,
                         contentDescription = "Lihat QR ${student.fullName}",
-                        tint = MaterialTheme.colorScheme.primary
+                        tint = RoyalBluePrimary
                     )
                 }
                 IconButton(onClick = onEdit) {
@@ -578,6 +603,7 @@ private fun StudentFormSheetContent(
         Text(
             text = if (initial == null) "Tambah Murid Baru" else "Ubah Data Murid",
             style = MaterialTheme.typography.titleLarge,
+            color = RoyalBlueDeep,
             fontWeight = FontWeight.Bold
         )
 
@@ -621,7 +647,7 @@ private fun StudentFormSheetContent(
             )
         }
 
-        Text("Jenis Kelamin", style = MaterialTheme.typography.labelLarge)
+        Text("Jenis Kelamin", style = MaterialTheme.typography.labelLarge, color = RoyalBlueDeep)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             FilterChip(
                 selected = gender == "L",
@@ -635,7 +661,7 @@ private fun StudentFormSheetContent(
             )
         }
 
-        Text("Pilih Kelas", style = MaterialTheme.typography.labelLarge)
+        Text("Pilih Kelas", style = MaterialTheme.typography.labelLarge, color = RoyalBlueDeep)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -684,7 +710,7 @@ private fun StudentFormSheetContent(
         ) {
             OutlinedButton(
                 onClick = onCancel,
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(999.dp),
                 modifier = Modifier
                     .weight(1f)
                     .height(50.dp)
@@ -722,7 +748,8 @@ private fun StudentFormSheetContent(
                     }
                 },
                 enabled = !isSaving,
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(999.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = RoyalBluePrimary),
                 modifier = Modifier
                     .weight(1f)
                     .height(50.dp)
@@ -759,13 +786,13 @@ private fun StudentQrCardSheetContent(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(24.dp),
             colors = CardDefaults.cardColors(containerColor = Color.White),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            border = BorderStroke(1.dp, Color(0xFFD6E6FA))
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.primary)
+                        .background(RoyalBluePrimary)
                         .padding(vertical = 14.dp, horizontal = 16.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -779,7 +806,7 @@ private fun StudentQrCardSheetContent(
                         Text(
                             text = schoolName,
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFFD5F4EA)
+                            color = Color(0xFFD6ECFF)
                         )
                     }
                 }
@@ -794,7 +821,7 @@ private fun StudentQrCardSheetContent(
 
                 Surface(
                     shape = RoundedCornerShape(18.dp),
-                    color = Color(0xFFEAF7F2),
+                    color = Color(0xFFEAF4FF),
                     modifier = Modifier.padding(horizontal = 24.dp)
                 ) {
                     Image(
@@ -811,7 +838,7 @@ private fun StudentQrCardSheetContent(
                 Text(
                     text = student.fullName,
                     style = MaterialTheme.typography.titleLarge,
-                    color = Color(0xFF141E1A),
+                    color = RoyalBlueDeep,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(horizontal = 16.dp)
@@ -819,18 +846,18 @@ private fun StudentQrCardSheetContent(
                 Text(
                     text = "${student.className} • NISN ${student.nisn}",
                     style = MaterialTheme.typography.bodyMedium.copy(fontFamily = MonoFontFamily),
-                    color = MaterialTheme.colorScheme.primary,
+                    color = RoyalBluePrimary,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
                     text = "Wali: ${student.parentName} (+${student.parentPhone})",
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFF52605A)
+                    color = Color(0xFF4B658A)
                 )
                 Text(
                     text = student.qrCodeValue,
                     style = MaterialTheme.typography.labelSmall.copy(fontFamily = MonoFontFamily),
-                    color = Color(0xFF7D8B85)
+                    color = Color(0xFF6B85A9)
                 )
 
                 Spacer(modifier = Modifier.height(18.dp))
@@ -839,7 +866,8 @@ private fun StudentQrCardSheetContent(
 
         Button(
             onClick = onShareCard,
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(999.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = RoyalBluePrimary),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(50.dp)
@@ -852,7 +880,7 @@ private fun StudentQrCardSheetContent(
 
         Button(
             onClick = onSendWaIntro,
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(999.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = WhatsAppGreen,
                 contentColor = Color.White
@@ -868,7 +896,7 @@ private fun StudentQrCardSheetContent(
 
         OutlinedButton(
             onClick = onClose,
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(999.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(48.dp)

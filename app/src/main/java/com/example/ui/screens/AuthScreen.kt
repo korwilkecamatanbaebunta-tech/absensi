@@ -26,8 +26,6 @@ import androidx.compose.material.icons.rounded.Assessment
 import androidx.compose.material.icons.rounded.Chat
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.School
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -40,9 +38,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -58,23 +58,35 @@ import androidx.credentials.CredentialManager
 import com.example.R
 import com.example.auth.attemptAutoSignIn
 import com.example.auth.onGoogleSignInClicked
+import com.example.ui.components.AppCreatorFooter
 import com.example.ui.components.ErrorBanner
+import com.example.ui.components.GlossyGreenPillButton
+import com.example.ui.components.SchoolLogoCircle
+import com.example.ui.components.WaveAppBackground
 import com.example.ui.theme.GoldTertiary
+import com.example.ui.theme.RoyalBlueDeep
+import com.example.ui.theme.RoyalBluePrimary
 import com.example.ui.theme.WhatsAppGreen
+import com.example.util.rememberSchoolLogoState
+import kotlinx.coroutines.delay
 
 @Composable
 fun AuthScreen(
     onAuthSuccess: () -> Unit,
+    schoolLogoVersion: Int = 0,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
+    val logoState = rememberSchoolLogoState(context, schoolLogoVersion)
 
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
+        withFrameNanos { }
+        delay(250L)
         attemptAutoSignIn(
             context = context,
             credentialManager = credentialManager,
@@ -84,16 +96,12 @@ fun AuthScreen(
         )
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-    ) {
-        // Full-bleed morning school illustration at the top
+    WaveAppBackground(modifier = modifier) {
+        // Full-bleed morning school photo at the top
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(320.dp)
+                .height(315.dp)
         ) {
             Image(
                 painter = painterResource(id = R.drawable.img_school_hero),
@@ -107,8 +115,8 @@ fun AuthScreen(
                     .background(
                         Brush.verticalGradient(
                             colors = listOf(
-                                Color(0x88063B30),
-                                Color(0x440E6B58),
+                                Color(0x66003B9E),
+                                Color(0x220057D8),
                                 MaterialTheme.colorScheme.background
                             )
                         )
@@ -119,7 +127,8 @@ fun AuthScreen(
                     .statusBarsPadding()
                     .padding(top = 18.dp, start = 20.dp),
                 shape = RoundedCornerShape(999.dp),
-                color = Color(0xDD063B30)
+                color = RoyalBlueDeep.copy(alpha = 0.88f),
+                shadowElevation = 4.dp
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
@@ -129,14 +138,14 @@ fun AuthScreen(
                     Icon(
                         imageVector = Icons.Rounded.School,
                         contentDescription = null,
-                        tint = GoldTertiary,
+                        tint = Color(0xFFFFD84D),
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
                         text = "Absen Digital Sekolah",
                         style = MaterialTheme.typography.labelMedium,
                         color = Color.White,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.Bold
                     )
                 }
             }
@@ -157,34 +166,21 @@ fun AuthScreen(
                 modifier = Modifier.widthIn(max = 520.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Surface(
-                    shape = CircleShape,
-                    color = Color.White,
-                    shadowElevation = 6.dp,
-                    border = BorderStroke(2.dp, Color(0x220E6B58)),
-                    modifier = Modifier.size(82.dp)
-                ) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier.padding(10.dp)
-                    ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.ic_launcher_art),
-                            contentDescription = "Logo UPT SD Negeri 029 Bentenna",
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
-                }
+                SchoolLogoCircle(
+                    customLogoBitmap = logoState.imageBitmap,
+                    size = 90.dp,
+                    showEditBadge = false,
+                    contentDescription = "Logo UPT SD Negeri 029 Bentenna"
+                )
 
-                Spacer(modifier = Modifier.height(18.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
                 Text(
                     text = stringResource(R.string.school_full_name),
                     style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
+                    color = RoyalBlueDeep,
                     textAlign = TextAlign.Center,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.ExtraBold
                 )
 
                 Spacer(modifier = Modifier.height(8.dp))
@@ -196,13 +192,20 @@ fun AuthScreen(
                     textAlign = TextAlign.Center
                 )
 
-                Spacer(modifier = Modifier.height(26.dp))
+                Spacer(modifier = Modifier.height(22.dp))
 
                 Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(22.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .shadow(
+                            elevation = 8.dp,
+                            shape = RoundedCornerShape(24.dp),
+                            ambientColor = Color(0x220057D8),
+                            spotColor = Color(0x220057D8)
+                        ),
+                    shape = RoundedCornerShape(24.dp),
+                    color = Color.White,
+                    border = BorderStroke(1.dp, Color(0xFFDCEBFF))
                 ) {
                     Column(
                         modifier = Modifier.padding(18.dp),
@@ -210,20 +213,23 @@ fun AuthScreen(
                     ) {
                         FeatureRow(
                             icon = Icons.Rounded.QrCodeScanner,
-                            iconColor = MaterialTheme.colorScheme.primary,
+                            iconColor = RoyalBluePrimary,
+                            bgTint = Color(0xFFD8EBFF),
                             title = "Scan QR Datang & Pulang",
                             desc = "Catat kehadiran cepat & tandai otomatis tepat waktu atau terlambat."
                         )
                         FeatureRow(
                             icon = Icons.Rounded.Chat,
                             iconColor = WhatsAppGreen,
+                            bgTint = Color(0xFFDDF8E6),
                             title = "Laporan WhatsApp Orang Tua",
-                            desc = "Kirim bukti hadir & pulang langsung ke WhatsApp wali murid."
+                            desc = "Kirim bukti hadir & pulang rapi langsung ke WhatsApp wali murid."
                         )
                         FeatureRow(
                             icon = Icons.Rounded.Assessment,
                             iconColor = GoldTertiary,
-                            title = "Rekap Harian & Bulanan CSV",
+                            bgTint = Color(0xFFFFF1CE),
+                            title = "Rekap Harian, Bulanan & PDF",
                             desc = "Laporan siap cetak dan dibagikan untuk administrasi guru."
                         )
                     }
@@ -234,61 +240,63 @@ fun AuthScreen(
                     ErrorBanner(message = errorMessage!!)
                 }
 
-                Spacer(modifier = Modifier.height(26.dp))
+                Spacer(modifier = Modifier.height(24.dp))
 
-                Button(
-                    onClick = {
-                        errorMessage = null
-                        isLoading = true
-                        onGoogleSignInClicked(
-                            context = context,
-                            credentialManager = credentialManager,
-                            scope = scope,
-                            onAuthSuccess = {
-                                isLoading = false
-                                onAuthSuccess()
-                            },
-                            onAuthError = { msg ->
-                                isLoading = false
-                                errorMessage = msg
-                            },
-                            onAuthCancelled = {
-                                isLoading = false
-                            }
-                        )
-                    },
-                    enabled = !isLoading,
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(54.dp)
-                        .testTag("google_sign_in_button")
-                ) {
-                    if (isLoading) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(22.dp),
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            strokeWidth = 2.5.dp
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text("Menghubungkan...")
-                    } else {
-                        Icon(
-                            imageVector = Icons.Rounded.School,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = stringResource(R.string.action_sign_in_google),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
+                if (isLoading) {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(54.dp),
+                        shape = RoundedCornerShape(999.dp),
+                        color = RoyalBluePrimary
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(22.dp),
+                                color = Color.White,
+                                strokeWidth = 2.5.dp
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text(
+                                text = "Menghubungkan...",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
+                } else {
+                    GlossyGreenPillButton(
+                        text = stringResource(R.string.action_sign_in_google),
+                        icon = Icons.Rounded.School,
+                        height = 54.dp,
+                        onClick = {
+                            errorMessage = null
+                            isLoading = true
+                            onGoogleSignInClicked(
+                                context = context,
+                                credentialManager = credentialManager,
+                                scope = scope,
+                                onAuthSuccess = {
+                                    isLoading = false
+                                    onAuthSuccess()
+                                },
+                                onAuthError = { msg ->
+                                    isLoading = false
+                                    errorMessage = msg
+                                },
+                                onAuthCancelled = {
+                                    isLoading = false
+                                }
+                            )
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("google_sign_in_button")
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -300,7 +308,11 @@ fun AuthScreen(
                     textAlign = TextAlign.Center
                 )
 
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(10.dp))
+
+                AppCreatorFooter()
+
+                Spacer(modifier = Modifier.height(16.dp))
             }
         }
     }
@@ -310,6 +322,7 @@ fun AuthScreen(
 private fun FeatureRow(
     icon: ImageVector,
     iconColor: Color,
+    bgTint: Color,
     title: String,
     desc: String
 ) {
@@ -319,23 +332,24 @@ private fun FeatureRow(
     ) {
         Box(
             modifier = Modifier
-                .size(38.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(iconColor.copy(alpha = 0.12f)),
+                .size(42.dp)
+                .clip(CircleShape)
+                .background(bgTint),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = iconColor,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(21.dp)
             )
         }
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface
+                color = RoyalBlueDeep,
+                fontWeight = FontWeight.Bold
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(

@@ -17,7 +17,10 @@ import com.example.data.TeacherProfile
 object WhatsAppHelper {
 
     private fun signatureOf(teacherName: String): String =
-        teacherName.trim().ifBlank { "Guru / Operator Presensi" }
+        teacherName.trim().ifBlank { "Guru / Wali Kelas" }
+
+    private fun cleanText(value: String): String =
+        value.trim().replace(Regex("\\s+"), " ")
 
     fun buildArrivalMessage(
         schoolName: String,
@@ -40,33 +43,52 @@ object WhatsAppHelper {
         }
         val greeting = DateTimeHelper.greetingByHour()
         val displayDate = DateTimeHelper.formatDisplayDate(dateKey)
-        val displayTime = if (timeHHmmss.isNotBlank()) "${DateTimeHelper.formatShortTime(timeHHmmss)} WITA" else "-"
-        val noteLine = if (notes.isNotBlank()) "\nKet.   : $notes" else ""
+        val displayTime = if (timeHHmmss.isNotBlank()) {
+            "${DateTimeHelper.formatShortTime(timeHHmmss)} WITA"
+        } else {
+            "-"
+        }
+        val safeSchool = cleanText(schoolName).ifBlank { TeacherProfile.DEFAULT_SCHOOL_NAME }
+        val safeStudent = cleanText(studentName)
+        val safeClass = cleanText(className)
+        val safeParent = cleanText(parentName).ifBlank { "Orang Tua/Wali" }
+        val safeNotes = cleanText(notes)
         val teacherSign = signatureOf(teacherName)
 
-        val detailLines = when (status) {
-            AttendanceStatus.HADIR, AttendanceStatus.TERLAMBAT ->
-                "Status : *$statusText*\nJam    : $displayTime$noteLine"
-            AttendanceStatus.SAKIT ->
-                "Status : *$statusText*$noteLine\n\nSemoga ananda lekas sembuh."
-            AttendanceStatus.IZIN ->
-                "Status : *$statusText*$noteLine\n\nTerima kasih atas pemberitahuannya."
-            AttendanceStatus.ALPA ->
-                "Status : *$statusText*$noteLine\n\nMohon konfirmasi kehadiran ananda hari ini."
+        val lines = mutableListOf(
+            "*$safeSchool*",
+            "Laporan Kehadiran Murid",
+            "",
+            "$greeting, Bapak/Ibu *$safeParent*.",
+            "Berikut informasi kehadiran ananda hari ini:",
+            "",
+            "• *Nama:* $safeStudent",
+            "• *Kelas:* $safeClass",
+            "• *Tanggal:* $displayDate",
+            "• *Status:* $statusText"
+        )
+
+        if (status == AttendanceStatus.HADIR || status == AttendanceStatus.TERLAMBAT) {
+            lines.add("• *Jam Masuk:* $displayTime")
+        }
+        if (safeNotes.isNotBlank()) {
+            lines.add("• *Catatan:* $safeNotes")
         }
 
-        return """
-            *$schoolName*
-            $greeting, Yth. Bapak/Ibu *$parentName*.
+        val closing = when (status) {
+            AttendanceStatus.SAKIT -> "Semoga ananda lekas sembuh dan dapat kembali belajar."
+            AttendanceStatus.IZIN -> "Terima kasih atas pemberitahuannya."
+            AttendanceStatus.ALPA -> "Mohon konfirmasi kehadiran ananda hari ini."
+            AttendanceStatus.HADIR, AttendanceStatus.TERLAMBAT -> "Terima kasih atas perhatian dan kerja samanya."
+        }
 
-            Info kehadiran ananda:
-            Nama   : *$studentName* ($className)
-            Tgl    : $displayDate
-            $detailLines
+        lines.add("")
+        lines.add(closing)
+        lines.add("")
+        lines.add("Salam hangat,")
+        lines.add("*$teacherSign*")
 
-            Salam hangat,
-            *$teacherSign*
-        """.trimIndent()
+        return lines.joinToString("\n")
     }
 
     fun buildDepartureMessage(
@@ -84,22 +106,30 @@ object WhatsAppHelper {
         val displayDate = DateTimeHelper.formatDisplayDate(dateKey)
         val inText = if (checkInTime.isNotBlank()) "${DateTimeHelper.formatShortTime(checkInTime)} WITA" else "-"
         val outText = if (checkOutTime.isNotBlank()) "${DateTimeHelper.formatShortTime(checkOutTime)} WITA" else "-"
+        val safeSchool = cleanText(schoolName).ifBlank { TeacherProfile.DEFAULT_SCHOOL_NAME }
+        val safeStudent = cleanText(studentName)
+        val safeClass = cleanText(className)
+        val safeParent = cleanText(parentName).ifBlank { "Orang Tua/Wali" }
         val teacherSign = signatureOf(teacherName)
 
-        return """
-            *$schoolName*
-            $greeting, Yth. Bapak/Ibu *$parentName*.
-
-            Ananda telah *PULANG*:
-            Nama   : *$studentName* ($className)
-            Tgl    : $displayDate
-            Datang : $inText | Pulang: *$outText*
-
-            Mohon pastikan tiba di rumah dengan selamat.
-
-            Salam hangat,
-            *$teacherSign*
-        """.trimIndent()
+        return listOf(
+            "*$safeSchool*",
+            "Laporan Kepulangan Murid",
+            "",
+            "$greeting, Bapak/Ibu *$safeParent*.",
+            "Kami informasikan bahwa ananda telah pulang sekolah:",
+            "",
+            "• *Nama:* $safeStudent",
+            "• *Kelas:* $safeClass",
+            "• *Tanggal:* $displayDate",
+            "• *Jam Datang:* $inText",
+            "• *Jam Pulang:* $outText",
+            "",
+            "Mohon pastikan ananda tiba di rumah dengan selamat.",
+            "",
+            "Salam hangat,",
+            "*$teacherSign*"
+        ).joinToString("\n")
     }
 
     fun buildMessageForRecord(
@@ -141,19 +171,26 @@ object WhatsAppHelper {
         schoolName: String,
         teacherName: String = ""
     ): String {
+        val safeSchool = cleanText(schoolName).ifBlank { TeacherProfile.DEFAULT_SCHOOL_NAME }
+        val safeParent = cleanText(student.parentName).ifBlank { "Orang Tua/Wali" }
         val teacherSign = signatureOf(teacherName)
-        return """
-            *$schoolName*
-            Yth. Bapak/Ibu *${student.parentName}*, kode presensi QR ananda:
-            Nama  : *${student.fullName}* (${student.className})
-            NISN  : ${student.nisn}
-            Kode  : `${student.qrCodeValue}`
-
-            Mohon dibawa setiap hari sekolah.
-
-            Salam hangat,
-            *$teacherSign*
-        """.trimIndent()
+        return listOf(
+            "*$safeSchool*",
+            "Kartu Presensi QR Murid",
+            "",
+            "Yth. Bapak/Ibu *$safeParent*,",
+            "Berikut data kartu presensi QR ananda:",
+            "",
+            "• *Nama:* ${cleanText(student.fullName)}",
+            "• *Kelas:* ${cleanText(student.className)}",
+            "• *NISN:* ${cleanText(student.nisn)}",
+            "• *Kode QR:* ${cleanText(student.qrCodeValue)}",
+            "",
+            "Mohon dibawa setiap hari sekolah untuk absensi.",
+            "",
+            "Salam hangat,",
+            "*$teacherSign*"
+        ).joinToString("\n")
     }
 
     fun openWhatsApp(context: Context, rawPhone: String, message: String): Boolean {

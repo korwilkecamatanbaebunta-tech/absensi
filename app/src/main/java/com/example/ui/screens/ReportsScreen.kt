@@ -3,6 +3,7 @@ package com.example.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -31,17 +32,15 @@ import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -53,6 +52,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -68,12 +69,22 @@ import com.example.data.MonthlyStudentRecap
 import com.example.data.ScanMode
 import com.example.data.Student
 import com.example.data.TeacherProfile
+import com.example.ui.components.AppCreatorFooter
 import com.example.ui.components.AttendanceStatusPill
+import com.example.ui.components.BlueWaveHeader
 import com.example.ui.components.EmptyStateIllustration
 import com.example.ui.components.ErrorBanner
+import com.example.ui.components.OutlinedWhitePillButton
 import com.example.ui.components.PulangBadge
+import com.example.ui.components.SoftBlueFilterChip
 import com.example.ui.components.StatusBadge
+import com.example.ui.components.WaveAppBackground
+import com.example.ui.theme.BrightGreenEnd
+import com.example.ui.theme.BrightGreenMid
+import com.example.ui.theme.BrightGreenStart
 import com.example.ui.theme.MonoFontFamily
+import com.example.ui.theme.RoyalBlueDeep
+import com.example.ui.theme.RoyalBluePrimary
 import com.example.ui.theme.StatusAlpaBg
 import com.example.ui.theme.StatusAlpaFg
 import com.example.ui.theme.StatusHadirBg
@@ -132,111 +143,121 @@ fun ReportsScreen(
         CsvReportExporter.computeMonthlyRecap(filteredStudents, monthlyRecords)
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            Text(
-                text = "Laporan Kehadiran Guru",
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onBackground,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = profile.schoolName.ifBlank { TeacherProfile.DEFAULT_SCHOOL_NAME },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-
-        PrimaryTabRow(
-            selectedTabIndex = selectedTab,
-            containerColor = MaterialTheme.colorScheme.background
-        ) {
-            Tab(
-                selected = selectedTab == 0,
-                onClick = { selectedTab = 0 },
-                text = { Text("Laporan Harian") },
-                modifier = Modifier.testTag("tab_daily_report")
-            )
-            Tab(
-                selected = selectedTab == 1,
-                onClick = { selectedTab = 1 },
-                text = { Text("Rekap Bulanan") },
-                modifier = Modifier.testTag("tab_monthly_report")
-            )
-        }
-
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            if (errorMessage != null) {
-                item { ErrorBanner(message = errorMessage) }
-            }
-
-            // Date or Month Switcher
-            item {
-                PeriodSwitcherCard(
-                    title = if (selectedTab == 0) DateTimeHelper.formatDisplayDate(selectedDateKey)
-                    else DateTimeHelper.formatDisplayMonth(selectedMonthKey),
-                    subtitle = if (selectedTab == 0) "Tanggal terpilih" else "Bulan laporan",
-                    onPrev = { if (selectedTab == 0) onShiftDate(-1) else onShiftMonth(-1) },
-                    onNext = { if (selectedTab == 0) onShiftDate(1) else onShiftMonth(1) }
-                )
-            }
-
-            // Class filter chips
-            item {
-                Row(
+    WaveAppBackground(modifier = modifier) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            BlueWaveHeader {
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 18.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    classOptions.forEach { cls ->
-                        FilterChip(
-                            selected = classFilter == cls,
-                            onClick = { classFilter = cls },
-                            label = { Text(cls, maxLines = 1, softWrap = false) }
-                        )
-                    }
+                    Text(
+                        text = "Laporan Kehadiran Guru",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = Color.White,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    Text(
+                        text = profile.schoolName.ifBlank { TeacherProfile.DEFAULT_SCHOOL_NAME },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFFD6ECFF)
+                    )
                 }
             }
 
-            if (selectedTab == 0) {
-                // Daily KPI Strip
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // Pill Tab Switcher (glossy green active / soft sky inactive)
                 item {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = Color(0xFFD9ECFF),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                MiniCountChip("Hadir", dailySummary.hadirCount, StatusHadirFg, StatusHadirBg)
-                                MiniCountChip("Telat", dailySummary.terlambatCount, StatusTerlambatFg, StatusTerlambatBg)
-                                MiniCountChip("Izin", dailySummary.izinCount, StatusIzinFg, StatusIzinBg)
-                                MiniCountChip("Sakit", dailySummary.sakitCount, StatusSakitFg, StatusSakitBg)
-                                MiniCountChip("TK", dailySummary.alpaCount, StatusAlpaFg, StatusAlpaBg)
-                            }
+                            ReportTabPill(
+                                label = "Laporan Harian",
+                                selected = selectedTab == 0,
+                                onClick = { selectedTab = 0 },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("tab_daily_report")
+                            )
+                            ReportTabPill(
+                                label = "Rekap Bulanan",
+                                selected = selectedTab == 1,
+                                onClick = { selectedTab = 1 },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("tab_monthly_report")
+                            )
+                        }
+                    }
+                }
 
-                            Button(
+                if (errorMessage != null) {
+                    item { ErrorBanner(message = errorMessage) }
+                }
+
+                // Rounded White Date / Month Switcher Card
+                item {
+                    PeriodSwitcherCard(
+                        title = if (selectedTab == 0) DateTimeHelper.formatDisplayDate(selectedDateKey)
+                        else DateTimeHelper.formatDisplayMonth(selectedMonthKey),
+                        subtitle = if (selectedTab == 0) "Tanggal Operasional" else "Bulan Laporan",
+                        onPrev = { if (selectedTab == 0) onShiftDate(-1) else onShiftMonth(-1) },
+                        onNext = { if (selectedTab == 0) onShiftDate(1) else onShiftMonth(1) }
+                    )
+                }
+
+                // Horizontal blue pill class filter chips
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        classOptions.forEach { cls ->
+                            SoftBlueFilterChip(
+                                label = cls,
+                                selected = classFilter == cls,
+                                onClick = { classFilter = cls }
+                            )
+                        }
+                    }
+                }
+
+                if (selectedTab == 0) {
+                    // 5 Rounded White Stat Tiles (Hadir, Telat, Sakit, Izin, TK)
+                    item {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            MiniCountCard("Hadir", dailySummary.hadirCount, StatusHadirFg, Modifier.weight(1f))
+                            MiniCountCard("Telat", dailySummary.terlambatCount, StatusTerlambatFg, Modifier.weight(1f))
+                            MiniCountCard("Sakit", dailySummary.sakitCount, StatusSakitFg, Modifier.weight(1f))
+                            MiniCountCard("Izin", dailySummary.izinCount, StatusIzinFg, Modifier.weight(1f))
+                            MiniCountCard("TK", dailySummary.alpaCount, StatusAlpaFg, Modifier.weight(1f))
+                        }
+                    }
+
+                    // Action Pills matching Laporan_Kehadiran_Guru_Modern
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            SoftBluePdfPillButton(
+                                text = "Laporan Lengkap PDF",
+                                enabled = filteredStudents.isNotEmpty(),
                                 onClick = {
                                     PdfReportExporter.exportMonthlyAttendancePdf(
                                         context = context,
@@ -247,23 +268,20 @@ fun ReportsScreen(
                                         monthRecords = monthlyRecords
                                     )
                                 },
-                                enabled = filteredStudents.isNotEmpty(),
-                                shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(48.dp)
                                     .testTag("export_daily_pdf_button")
-                            ) {
-                                Icon(Icons.Rounded.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Unduh Laporan PDF", maxLines = 1, softWrap = false)
-                            }
+                            )
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                OutlinedButton(
+                                OutlinedWhitePillButton(
+                                    text = "CSV / Excel",
+                                    icon = Icons.Rounded.Download,
+                                    enabled = filteredStudents.isNotEmpty(),
+                                    height = 48.dp,
                                     onClick = {
                                         CsvReportExporter.exportDailyCsv(
                                             context = context,
@@ -273,18 +291,15 @@ fun ReportsScreen(
                                             recordsByStudentId = dailyByStudent
                                         )
                                     },
-                                    enabled = filteredStudents.isNotEmpty(),
-                                    shape = RoundedCornerShape(12.dp),
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(48.dp)
                                         .testTag("export_daily_csv_button")
-                                ) {
-                                    Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("CSV Harian", maxLines = 1, softWrap = false)
-                                }
-                                OutlinedButton(
+                                )
+                                OutlinedWhitePillButton(
+                                    text = "Bagikan File",
+                                    icon = Icons.Rounded.Share,
+                                    enabled = filteredStudents.isNotEmpty(),
+                                    height = 48.dp,
                                     onClick = {
                                         val report = CsvReportExporter.buildDailyTextReport(
                                             schoolName = profile.schoolName,
@@ -296,116 +311,110 @@ fun ReportsScreen(
                                         )
                                         WhatsAppHelper.shareText(context, report, "Bagikan Laporan Harian")
                                     },
-                                    enabled = filteredStudents.isNotEmpty(),
-                                    shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(48.dp)
-                                ) {
-                                    Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Bagikan WA", maxLines = 1, softWrap = false)
-                                }
+                                    modifier = Modifier.weight(1f)
+                                )
                             }
                         }
                     }
-                }
 
-                if (filteredStudents.isEmpty()) {
-                    item {
-                        EmptyStateIllustration(
-                            title = "Belum Ada Data Murid",
-                            subtitle = "Tambahkan data murid terlebih dahulu untuk melihat laporan harian."
-                        )
-                    }
-                } else {
-                    items(filteredStudents, key = { it.id }) { student ->
-                        val record = dailyByStudent[student.id]
-                        DailyStudentReportRow(
-                            student = student,
-                            record = record,
-                            onEditStatus = { manualEditStudent = student },
-                            onSendWa = {
-                                if (record != null) {
-                                    val mode = if (record.hasCheckOut()) ScanMode.CHECK_OUT else ScanMode.CHECK_IN
-                                    val msg = WhatsAppHelper.buildMessageForRecord(
-                                        record = record,
-                                        mode = mode,
-                                        schoolName = profile.schoolName,
-                                        teacherName = profile.teacherName
-                                    )
-                                    if (WhatsAppHelper.openWhatsApp(context, student.parentPhone, msg)) {
-                                        onMarkWaSent(record.id, mode)
+                    if (filteredStudents.isEmpty()) {
+                        item {
+                            EmptyStateIllustration(
+                                title = "Belum Ada Data Murid",
+                                subtitle = "Tambahkan data murid terlebih dahulu untuk melihat laporan harian."
+                            )
+                        }
+                    } else {
+                        items(filteredStudents, key = { it.id }) { student ->
+                            val record = dailyByStudent[student.id]
+                            DailyStudentReportRow(
+                                student = student,
+                                record = record,
+                                onEditStatus = { manualEditStudent = student },
+                                onSendWa = {
+                                    if (record != null) {
+                                        val mode = if (record.hasCheckOut()) ScanMode.CHECK_OUT else ScanMode.CHECK_IN
+                                        val msg = WhatsAppHelper.buildMessageForRecord(
+                                            record = record,
+                                            mode = mode,
+                                            schoolName = profile.schoolName,
+                                            teacherName = profile.teacherName
+                                        )
+                                        if (WhatsAppHelper.openWhatsApp(context, student.parentPhone, msg)) {
+                                            onMarkWaSent(record.id, mode)
+                                        }
+                                    } else {
+                                        val msg = WhatsAppHelper.buildArrivalMessage(
+                                            schoolName = profile.schoolName,
+                                            studentName = student.fullName,
+                                            nisn = student.nisn,
+                                            className = student.className,
+                                            parentName = student.parentName,
+                                            dateKey = selectedDateKey,
+                                            timeHHmmss = "",
+                                            status = AttendanceStatus.ALPA,
+                                            notes = "Mohon konfirmasi kehadiran ananda hari ini.",
+                                            teacherName = profile.teacherName
+                                        )
+                                        WhatsAppHelper.openWhatsApp(context, student.parentPhone, msg)
                                     }
-                                } else {
-                                    val msg = WhatsAppHelper.buildArrivalMessage(
-                                        schoolName = profile.schoolName,
-                                        studentName = student.fullName,
-                                        nisn = student.nisn,
-                                        className = student.className,
-                                        parentName = student.parentName,
-                                        dateKey = selectedDateKey,
-                                        timeHHmmss = "",
-                                        status = AttendanceStatus.ALPA,
-                                        notes = "Mohon konfirmasi kehadiran ananda hari ini.",
-                                        teacherName = profile.teacherName
-                                    )
-                                    WhatsAppHelper.openWhatsApp(context, student.parentPhone, msg)
                                 }
+                            )
+                        }
+                    }
+                } else {
+                    item {
+                        MonthlyOverviewCard(
+                            recaps = monthlyRecaps,
+                            onExportPdf = {
+                                PdfReportExporter.exportMonthlyAttendancePdf(
+                                    context = context,
+                                    profile = profile,
+                                    monthKey = selectedMonthKey,
+                                    classFilter = classFilter,
+                                    students = filteredStudents,
+                                    monthRecords = monthlyRecords
+                                )
+                            },
+                            onExportCsv = {
+                                CsvReportExporter.exportMonthlyCsv(
+                                    context = context,
+                                    schoolName = profile.schoolName,
+                                    monthKey = selectedMonthKey,
+                                    recaps = monthlyRecaps
+                                )
+                            },
+                            onShareText = {
+                                val report = CsvReportExporter.buildMonthlyTextReport(
+                                    schoolName = profile.schoolName,
+                                    monthKey = selectedMonthKey,
+                                    classFilter = classFilter,
+                                    recaps = monthlyRecaps
+                                )
+                                WhatsAppHelper.shareText(context, report, "Bagikan Rekap Bulanan")
                             }
                         )
                     }
-                }
-            } else {
-                // Monthly Summary Card + Ring Chart
-                item {
-                    MonthlyOverviewCard(
-                        recaps = monthlyRecaps,
-                        onExportPdf = {
-                            PdfReportExporter.exportMonthlyAttendancePdf(
-                                context = context,
-                                profile = profile,
-                                monthKey = selectedMonthKey,
-                                classFilter = classFilter,
-                                students = filteredStudents,
-                                monthRecords = monthlyRecords
+
+                    if (monthlyRecaps.isEmpty()) {
+                        item {
+                            EmptyStateIllustration(
+                                title = "Belum Ada Rekap Bulanan",
+                                subtitle = "Rekap kehadiran bulanan akan otomatis terhitung dari hasil scan QR dan catatan harian."
                             )
-                        },
-                        onExportCsv = {
-                            CsvReportExporter.exportMonthlyCsv(
-                                context = context,
-                                schoolName = profile.schoolName,
-                                monthKey = selectedMonthKey,
-                                recaps = monthlyRecaps
-                            )
-                        },
-                        onShareText = {
-                            val report = CsvReportExporter.buildMonthlyTextReport(
-                                schoolName = profile.schoolName,
-                                monthKey = selectedMonthKey,
-                                classFilter = classFilter,
-                                recaps = monthlyRecaps
-                            )
-                            WhatsAppHelper.shareText(context, report, "Bagikan Rekap Bulanan")
                         }
-                    )
+                    } else {
+                        items(monthlyRecaps, key = { it.student.id }) { recap ->
+                            MonthlyRecapRow(recap = recap)
+                        }
+                    }
                 }
 
-                if (monthlyRecaps.isEmpty()) {
-                    item {
-                        EmptyStateIllustration(
-                            title = "Belum Ada Rekap Bulanan",
-                            subtitle = "Rekap kehadiran bulanan akan otomatis terhitung dari hasil scan QR dan catatan harian."
-                        )
-                    }
-                } else {
-                    items(monthlyRecaps, key = { it.student.id }) { recap ->
-                        MonthlyRecapRow(recap = recap)
-                    }
+                item {
+                    AppCreatorFooter()
+                    Spacer(modifier = Modifier.height(6.dp))
                 }
             }
-
-            item { Spacer(modifier = Modifier.height(16.dp)) }
         }
     }
 
@@ -454,6 +463,77 @@ fun ReportsScreen(
 }
 
 @Composable
+private fun ReportTabPill(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .height(48.dp)
+            .shadow(elevation = if (selected) 4.dp else 0.dp, shape = RoundedCornerShape(999.dp))
+            .clip(RoundedCornerShape(999.dp))
+            .background(
+                if (selected) Brush.verticalGradient(listOf(BrightGreenStart, BrightGreenMid, BrightGreenEnd))
+                else Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
+            )
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            color = if (selected) Color.White else RoyalBlueDeep,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false
+        )
+    }
+}
+
+@Composable
+private fun SoftBluePdfPillButton(
+    text: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier
+            .height(48.dp)
+            .shadow(elevation = if (enabled) 2.dp else 0.dp, shape = RoundedCornerShape(999.dp))
+            .clip(RoundedCornerShape(999.dp))
+            .clickable(enabled = enabled, onClick = onClick),
+        shape = RoundedCornerShape(999.dp),
+        color = if (enabled) Color(0xFFD9ECFF) else Color(0xFFE7EFF8),
+        border = BorderStroke(1.dp, if (enabled) Color(0xFF9AC5F8) else Color(0xFFCDE0F7))
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+            modifier = Modifier.padding(horizontal = 16.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.PictureAsPdf,
+                contentDescription = null,
+                tint = if (enabled) RoyalBluePrimary else Color(0xFF8AA3C4),
+                modifier = Modifier.size(19.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelLarge,
+                color = if (enabled) RoyalBlueDeep else Color(0xFF8AA3C4),
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
+    }
+}
+
+@Composable
 private fun PeriodSwitcherCard(
     title: String,
     subtitle: String,
@@ -461,27 +541,33 @@ private fun PeriodSwitcherCard(
     onNext: () -> Unit
 ) {
     Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(4.dp, RoundedCornerShape(999.dp), ambientColor = Color(0x1C0057D8)),
+        shape = RoundedCornerShape(999.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, Color(0xFFAED0FA))
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 6.dp, vertical = 6.dp),
+                .padding(horizontal = 6.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             IconButton(onClick = onPrev) {
-                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "Sebelumnya")
+                Icon(
+                    Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                    contentDescription = "Sebelumnya",
+                    tint = RoyalBluePrimary
+                )
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = RoyalBlueDeep
                 )
                 Text(
                     text = subtitle,
@@ -490,32 +576,50 @@ private fun PeriodSwitcherCard(
                 )
             }
             IconButton(onClick = onNext) {
-                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = "Berikutnya")
+                Icon(
+                    Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    contentDescription = "Berikutnya",
+                    tint = RoyalBluePrimary
+                )
             }
         }
     }
 }
 
 @Composable
-private fun MiniCountChip(label: String, count: Int, fg: Color, bg: Color) {
-    Column(
-        modifier = Modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(bg)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+private fun MiniCountCard(
+    label: String,
+    count: Int,
+    fg: Color,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier
+            .shadow(3.dp, RoundedCornerShape(18.dp), ambientColor = Color(0x1A0057D8)),
+        shape = RoundedCornerShape(18.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, Color(0xFFE0EEFF))
     ) {
-        Text(
-            text = count.toString(),
-            style = MaterialTheme.typography.titleMedium.copy(fontFamily = MonoFontFamily),
-            color = fg,
-            fontWeight = FontWeight.Bold
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = fg
-        )
+        Column(
+            modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = count.toString(),
+                style = MaterialTheme.typography.titleLarge.copy(fontFamily = MonoFontFamily),
+                color = fg,
+                fontWeight = FontWeight.ExtraBold
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = fg,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
     }
 }
 
@@ -528,10 +632,12 @@ private fun DailyStudentReportRow(
 ) {
     val waDone = record != null && (record.waCheckInSent || record.waCheckOutSent)
     Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(3.dp, RoundedCornerShape(18.dp), ambientColor = Color(0x160057D8)),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        border = BorderStroke(1.dp, Color(0xFFDCEBFF))
     ) {
         Row(
             modifier = Modifier
@@ -547,6 +653,8 @@ private fun DailyStudentReportRow(
                 Text(
                     text = student.fullName,
                     style = MaterialTheme.typography.titleSmall,
+                    color = RoyalBlueDeep,
+                    fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -562,7 +670,7 @@ private fun DailyStudentReportRow(
                         AttendanceStatusPill(record.statusEnum())
                         if (record.hasCheckOut()) PulangBadge()
                     } else {
-                        StatusBadge("Belum Absen", MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.surfaceVariant)
+                        StatusBadge("Belum Absen", MaterialTheme.colorScheme.onSurfaceVariant, Color(0xFFEAF3FF))
                     }
                 }
                 if (!record?.notes.isNullOrBlank()) {
@@ -580,23 +688,23 @@ private fun DailyStudentReportRow(
                 Icon(
                     imageVector = Icons.Rounded.EditNote,
                     contentDescription = "Ubah status ${student.fullName}",
-                    tint = MaterialTheme.colorScheme.primary
+                    tint = RoyalBluePrimary
                 )
             }
 
             Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = if (waDone) WhatsAppContainer else MaterialTheme.colorScheme.surfaceVariant,
+                shape = RoundedCornerShape(14.dp),
+                color = if (waDone) WhatsAppContainer else Color(0xFFE5F1FF),
                 modifier = Modifier
                     .size(48.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(14.dp))
                     .clickable(onClick = onSendWa)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Rounded.Chat,
                         contentDescription = "Kirim WA orang tua ${student.fullName}",
-                        tint = if (waDone) WhatsAppGreen else MaterialTheme.colorScheme.primary,
+                        tint = if (waDone) WhatsAppGreen else RoyalBluePrimary,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -621,10 +729,12 @@ private fun MonthlyOverviewCard(
     val overallRate = if (totalDays <= 0) 0f else (totalH + totalT).toFloat() / totalDays.toFloat()
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(4.dp, RoundedCornerShape(22.dp), ambientColor = Color(0x1C0057D8)),
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        border = BorderStroke(1.dp, Color(0xFFDCEBFF))
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -634,11 +744,10 @@ private fun MonthlyOverviewCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                val track = MaterialTheme.colorScheme.surfaceVariant
                 Box(modifier = Modifier.size(86.dp), contentAlignment = Alignment.Center) {
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         val stroke = 10.dp.toPx()
-                        drawArc(track, -90f, 360f, false, style = Stroke(stroke, cap = StrokeCap.Round))
+                        drawArc(Color(0xFFE3EFFF), -90f, 360f, false, style = Stroke(stroke, cap = StrokeCap.Round))
                         if (totalDays > 0) {
                             val hSweep = 360f * (totalH.toFloat() / totalDays)
                             val tSweep = 360f * (totalT.toFloat() / totalDays)
@@ -657,7 +766,8 @@ private fun MonthlyOverviewCard(
                     Text(
                         text = "${(overallRate * 100).toInt()}%",
                         style = MaterialTheme.typography.titleMedium.copy(fontFamily = MonoFontFamily),
-                        fontWeight = FontWeight.Bold
+                        color = RoyalBlueDeep,
+                        fontWeight = FontWeight.ExtraBold
                     )
                 }
 
@@ -668,12 +778,14 @@ private fun MonthlyOverviewCard(
                     Text(
                         text = "Rata-Rata Kehadiran Bulan Ini",
                         style = MaterialTheme.typography.titleSmall,
+                        color = RoyalBlueDeep,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
                         text = "Hadir: $totalH  •  Telat: $totalT",
                         style = MaterialTheme.typography.bodySmall,
-                        color = StatusHadirFg
+                        color = StatusHadirFg,
+                        fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = "Sakit: $totalS  •  Izin: $totalI  •  TK: $totalA",
@@ -683,49 +795,37 @@ private fun MonthlyOverviewCard(
                 }
             }
 
-            Button(
-                onClick = onExportPdf,
+            SoftBluePdfPillButton(
+                text = "Unduh Laporan PDF (Format Resmi)",
                 enabled = recaps.isNotEmpty(),
-                shape = RoundedCornerShape(12.dp),
+                onClick = onExportPdf,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
                     .testTag("export_monthly_pdf_button")
-            ) {
-                Icon(Icons.Rounded.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text("Unduh Laporan PDF (Format Resmi)", maxLines = 1, softWrap = false)
-            }
+            )
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                OutlinedButton(
+                OutlinedWhitePillButton(
+                    text = "CSV Bulanan",
+                    icon = Icons.Rounded.Download,
+                    enabled = recaps.isNotEmpty(),
+                    height = 48.dp,
                     onClick = onExportCsv,
-                    enabled = recaps.isNotEmpty(),
-                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp)
                         .testTag("export_monthly_csv_button")
-                ) {
-                    Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("CSV Bulanan", maxLines = 1, softWrap = false)
-                }
-                OutlinedButton(
-                    onClick = onShareText,
+                )
+                OutlinedWhitePillButton(
+                    text = "Bagikan Rekap",
+                    icon = Icons.Rounded.Share,
                     enabled = recaps.isNotEmpty(),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
-                ) {
-                    Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Bagikan Rekap", maxLines = 1, softWrap = false)
-                }
+                    height = 48.dp,
+                    onClick = onShareText,
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
     }
@@ -734,10 +834,12 @@ private fun MonthlyOverviewCard(
 @Composable
 private fun MonthlyRecapRow(recap: MonthlyStudentRecap) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(3.dp, RoundedCornerShape(18.dp), ambientColor = Color(0x160057D8)),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        border = BorderStroke(1.dp, Color(0xFFDCEBFF))
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
@@ -752,6 +854,8 @@ private fun MonthlyRecapRow(recap: MonthlyStudentRecap) {
                     Text(
                         text = recap.student.fullName,
                         style = MaterialTheme.typography.titleSmall,
+                        color = RoyalBlueDeep,
+                        fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -799,7 +903,7 @@ private fun ManualStatusDialog(
         onDismissRequest = onDismiss,
         title = {
             Column {
-                Text("Atur Kehadiran Manual", style = MaterialTheme.typography.titleLarge)
+                Text("Atur Kehadiran Manual", style = MaterialTheme.typography.titleLarge, color = RoyalBlueDeep)
                 Text(
                     "${student.fullName} • ${DateTimeHelper.formatShortDate(dateKey)}",
                     style = MaterialTheme.typography.bodySmall,
@@ -840,11 +944,11 @@ private fun ManualStatusDialog(
                 )
                 Button(
                     onClick = { onSave(status, notes, true) },
-                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                    colors = ButtonDefaults.buttonColors(
                         containerColor = WhatsAppGreen,
                         contentColor = Color.White
                     ),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(999.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp)
@@ -868,7 +972,10 @@ private fun ManualStatusDialog(
             }
         },
         confirmButton = {
-            Button(onClick = { onSave(status, notes, false) }) {
+            Button(
+                onClick = { onSave(status, notes, false) },
+                colors = ButtonDefaults.buttonColors(containerColor = RoyalBluePrimary)
+            ) {
                 Text("Simpan")
             }
         },

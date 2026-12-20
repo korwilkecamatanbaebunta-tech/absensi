@@ -1,4 +1,4 @@
-const CACHE_NAME = "absen-bentenna-v6";
+const CACHE_NAME = "absen-bentenna-v7";
 const ASSETS = [
   "/",
   "/index.html",
